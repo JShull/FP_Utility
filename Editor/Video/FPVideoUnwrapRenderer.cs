@@ -18,6 +18,7 @@ namespace FuzzPhyte.Utility.Editor.Video
         internal RenderTexture Working { get; private set; }
         internal static bool SupportsHighPrecision => SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
         internal string WorkingPrecision => Working != null ? "FP16 linear RGB" : "8-bit SDR fallback";
+        internal bool ShowLensMask { get; set; }
         internal RenderTexture FlowField => flow?.Result;
         internal FPVideoUnwrapRenderer()
         {
@@ -32,6 +33,8 @@ namespace FuzzPhyte.Utility.Editor.Video
             FPVideoCalibrationView view = FPVideoCalibrationView.Composite, float overlayMix = .5f, float differenceGain = 4,
             double sourceSeconds = double.NaN, double frameSeconds = double.NaN)
         {
+            if (settings.lensMode == FPVideoLensMode.Both)
+                throw new ArgumentException("Render Camera A and Camera B separately.");
             if (Output == null || Output.width != width || Output.height != height)
             {
                 ReleaseOutput();
@@ -44,6 +47,8 @@ namespace FuzzPhyte.Utility.Editor.Video
                 }
             }
             material.SetFloat("_LinearOutput", Working != null ? 1 : 0);
+            material.SetFloat("_SingleLens", (int)settings.lensMode);
+            material.SetFloat("_PreviewMask", ShowLensMask ? 1 : 0);
             material.SetFloat("_SourceProjection", (int)settings.sourceProjection);
             material.SetFloat("_Projection", (int)settings.projection);
             material.SetFloat("_Aspect", (float)settings.width / settings.height);
@@ -62,8 +67,7 @@ namespace FuzzPhyte.Utility.Editor.Video
             material.SetFloat("_DirectionalSeam", settings.useDirectionalSeam ? 1 : 0);
             material.SetFloat("_SeamWidth", settings.seamWidth);
             material.SetVector("_SeamNormal", Quaternion.Euler(0, settings.seamYaw, 0) * Vector3.forward);
-            Quaternion correction = settings.stabilizeMotion ? (motion ?? throw new InvalidOperationException("Load motion data before enabling stabilization.")).Correction(sourceSeconds, settings) : Quaternion.identity;
-            material.SetMatrix("_ViewRotation", Matrix4x4.Rotate(correction * Quaternion.Euler(settings.rotation)));
+            material.SetMatrix("_ViewRotation", Matrix4x4.Rotate(FPVideoVirtualCamera.View(settings, motion, sourceSeconds)));
             material.SetMatrix("_LeftRotation", Matrix4x4.Rotate(Quaternion.Inverse(Quaternion.Euler(settings.leftRotation))));
             material.SetMatrix("_RightRotation", Matrix4x4.Rotate(Quaternion.Inverse(Quaternion.Euler(settings.rightRotation))));
             FPVideoFactoryCalibration.Bind(material, settings);
@@ -79,8 +83,8 @@ namespace FuzzPhyte.Utility.Editor.Video
             material.SetFloat("_FlowEnabled", 0); material.SetFloat("_FlowChartInput", 0);
             material.SetFloat("_FlowBand", FlowBandDegrees); material.SetFloat("_FlowVertical", FlowVerticalDegrees);
             material.SetFloat("_SeamYaw", settings.seamYaw);
-            if (!settings.opticalFlow && flow != null) { flow.Dispose(); flow = null; }
-            if (settings.opticalFlow && (view >= FPVideoCalibrationView.FlowVectors || (view == FPVideoCalibrationView.Composite && settings.flowStrength > 0)))
+            if (!settings.UseFlow && flow != null) { flow.Dispose(); flow = null; }
+            if (settings.UseFlow && (view >= FPVideoCalibrationView.FlowVectors || (view == FPVideoCalibrationView.Composite && settings.flowStrength > 0)))
             {
                 settings.Validate(); flow ??= new FPVideoFarneback();
                 int chartWidth = Mathf.CeilToInt(settings.flowResolution * FlowBandDegrees / FlowVerticalDegrees / 8) * 8;

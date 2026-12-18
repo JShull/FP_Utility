@@ -12,6 +12,8 @@ Shader "Hidden/FuzzPhyte/VideoUnwrap"
             #pragma target 4.5
             #include "UnityCG.cginc"
             sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
+            float _SingleLens, _PreviewMask;
             float _Projection, _SourceProjection, _Aspect, _HorizontalFov, _VerticalFov;
             float _LensFov, _Blend, _FlipX, _FlipY;
             float _RightLensFov, _DiagnosticMode, _OverlayMix, _DifferenceGain, _DirectionalSeam, _SeamWidth;
@@ -90,7 +92,13 @@ Shader "Hidden/FuzzPhyte/VideoUnwrap"
             {
                 float longitude = (uv.x - .5) * 2 * PI;
                 float3 ray;
-                if (_Projection > 1.5)
+                if (_Projection > 2.5)
+                {
+                    longitude = (uv.x - .5) * _HorizontalFov * PI / 180;
+                    float latitude = (uv.y - .5) * _HorizontalFov * PI / (180 * _Aspect);
+                    ray = float3(sin(longitude) * cos(latitude), sin(latitude), cos(longitude) * cos(latitude));
+                }
+                else if (_Projection > 1.5)
                     ray = normalize(float3((uv * 2 - 1) * float2(tan(_HorizontalFov * PI / 360), tan(_HorizontalFov * PI / 360) / _Aspect), 1));
                 else if (_Projection > .5)
                     ray = normalize(float3(sin(longitude), (uv.y * 2 - 1) * tan(_VerticalFov * PI / 360), cos(longitude)));
@@ -129,7 +137,15 @@ Shader "Hidden/FuzzPhyte/VideoUnwrap"
                     if (lensIndex<.5) uv=factoryUv(ray,_FactoryAI,_FactoryAC,_FactoryAD0,_FactoryAD1,_FactoryAD2,_FactoryAD3,factoryValid);
                     else uv=factoryUv(ray,_FactoryBI,_FactoryBC,_FactoryBD0,_FactoryBD1,_FactoryBD2,_FactoryBD3,factoryValid);
                 }
-                if (_FlipX > .5) uv.x = 1 - uv.x;
+                if (_SingleLens > .5)
+                {
+                    // Never sample across the two packed textures, even with horizontal mirroring.
+                    float start = lensIndex * .5;
+                    if (_FlipX > .5) uv.x = 2 * start + .5 - uv.x;
+                    factoryValid *= step(start, uv.x) * step(uv.x, start + .5);
+                    uv.x = clamp(uv.x, start + .5 * _MainTex_TexelSize.x, start + .5 - .5 * _MainTex_TexelSize.x);
+                }
+                else if (_FlipX > .5) uv.x = 1 - uv.x;
                 if (_FlipY > .5) uv.y = 1 - uv.y;
                 float weight = 1 - smoothstep(halfFov - _Blend * PI / 180, halfFov, angle);
                 valid = step(angle, halfFov) * step(0, uv.x) * step(uv.x, 1) * step(0, uv.y) * step(uv.y, 1);
@@ -154,24 +170,21 @@ Shader "Hidden/FuzzPhyte/VideoUnwrap"
                 uv=float2(chart*.5+.25+delta/(_FlowBand*2),.5+latitude/_FlowVertical);
                 return abs(delta)<_FlowBand*.5 && abs(latitude)<_FlowVertical*.5 ? 1 : 0;
             }
-            float4 unwrap(v2f_img i)
+            float4 independentCamera(v2f_img i)
             {
-                if (_FlowChartInput > .5)
-                {
-                    float valid; float3 r=chartRay(i.uv);
-                    float4 color;
-                    if (_FlowChartLens < .5) color=lens(mul((float3x3)_LeftRotation,r),_LeftCenter.xy,_LensFov,_LensRadius.xy,0,valid);
-                    else color=lens(mul((float3x3)_RightRotation,r),_RightCenter.xy,_RightLensFov,_RightLensRadius.xy,1,valid);
-                    return float4(color.rgb,valid);
-                }
                 float3 ray = direction(i.uv);
-                if (_SourceProjection > .5)
-                {
-                    float2 uv = float2(frac(atan2(ray.x, ray.z) / (2 * PI) + .5), asin(clamp(ray.y, -1, 1)) / PI + .5);
-                    if (_FlipX > .5) uv.x = 1 - uv.x;
-                    if (_FlipY > .5) uv.y = 1 - uv.y;
-                    return float4(grade(tex2D(_MainTex, uv).rgb), 1);
-                }
+                bool second = _SingleLens > 1.5;
+                float3 localRay = second ? mul((float3x3)_RightRotation, ray) : mul((float3x3)_LeftRotation, ray);
+                float valid;
+                float4 pixel = lens(localRay, second ? _RightCenter.xy : _LeftCenter.xy,
+                    second ? _RightLensFov : _LensFov, second ? _RightLensRadius.xy : _LensRadius.xy,
+                    second ? 1 : 0, valid);
+                float stripe = step(.5, frac((i.pos.x + i.pos.y) / 24));
+                float3 mask = _PreviewMask * (float3(.022,.032,.042) + .025 * stripe);
+                return float4(valid > .5 && localRay.z >= 0 ? grade(pixel.rgb) : mask, 1);
+            }
+            float4 stitch(float3 ray)
+            {
                 float va, vb;
                 float4 a = lens(mul((float3x3)_LeftRotation, ray), _LeftCenter.xy, _LensFov, _LensRadius.xy, 0, va);
                 float4 b = lens(mul((float3x3)_RightRotation, ray), _RightCenter.xy, _RightLensFov, _RightLensRadius.xy, 1, vb);
@@ -217,7 +230,25 @@ Shader "Hidden/FuzzPhyte/VideoUnwrap"
             }
             float4 frag(v2f_img i) : SV_Target
             {
-                float4 color=unwrap(i);
+                float4 color = 0;
+                if (_FlowChartInput > .5)
+                {
+                    float valid; float3 r=chartRay(i.uv);
+                    float4 layer;
+                    if (_FlowChartLens < .5) layer=lens(mul((float3x3)_LeftRotation,r),_LeftCenter.xy,_LensFov,_LensRadius.xy,0,valid);
+                    else layer=lens(mul((float3x3)_RightRotation,r),_RightCenter.xy,_RightLensFov,_RightLensRadius.xy,1,valid);
+                    color = float4(layer.rgb, valid);
+                }
+                else if (_SourceProjection > .5)
+                {
+                    float3 ray = direction(i.uv);
+                    float2 uv = float2(frac(atan2(ray.x, ray.z) / (2 * PI) + .5), asin(clamp(ray.y, -1, 1)) / PI + .5);
+                    if (_FlipX > .5) uv.x = 1 - uv.x;
+                    if (_FlipY > .5) uv.y = 1 - uv.y;
+                    color = float4(grade(tex2D(_MainTex, uv).rgb), 1);
+                }
+                else if (_SingleLens > .5) color = independentCamera(i);
+                else color = stitch(direction(i.uv));
                 #ifdef UNITY_COLORSPACE_GAMMA
                 if (_LinearOutput>.5) color.rgb=decodeDisplay(color.rgb);
                 #endif

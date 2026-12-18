@@ -123,6 +123,20 @@ namespace FuzzPhyte.Utility.Editor.Video
             }
             return result;
         }
+        // The native decoder can advance into a cropped target, as in the audio pump.
+        // Skipped frames need neither full texture conversion nor an atlas upload.
+        internal bool Skip(Texture2D scratch, out double seconds)
+        {
+            bool result=readFrame(scratch,out var time);
+            seconds=time.rate.numerator>0 ? time.count*(double)time.rate.denominator/time.rate.numerator : double.NaN;
+            if (second!=null)
+            {
+                bool other=second.Skip(scratch,out double otherSeconds);
+                if (other!=result || (result && !(Math.Abs(otherSeconds-seconds)<=.00001)))
+                    throw new InvalidDataException("Lens tracks disagree while skipping an image.");
+            }
+            return result;
+        }
         internal double ReadAt(Texture2D texture, double seconds)
         {
             Seek(seconds);

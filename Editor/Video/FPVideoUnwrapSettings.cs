@@ -5,8 +5,9 @@ namespace FuzzPhyte.Utility.Editor.Video
     using System;
     using UnityEngine;
 
-    internal enum FPVideoProjection { Equirectangular, Cylindrical, Perspective }
+    internal enum FPVideoProjection { Equirectangular, Cylindrical, Perspective, EquirectangularCrop }
     internal enum FPVideoSourceProjection { DualFisheye, Equirectangular }
+    internal enum FPVideoLensMode { Composite, CameraA, CameraB, Both }
     internal enum FPVideoToneCurve { Neutral, SoftFilm, FlatLog113, CustomGamma, Vivid, ShadowDetail, VividShadowDetail }
     internal enum FPVideoCalibrationView { Composite, LensA, LensB, OverlapOverlay, Difference, Coverage, FlowVectors, FlowConfidence, WarpedDifference }
 
@@ -14,6 +15,9 @@ namespace FuzzPhyte.Utility.Editor.Video
     internal sealed class FPVideoUnwrapSettings
     {
         public FPVideoSourceProjection sourceProjection;
+        public FPVideoLensMode lensMode;
+        internal bool Independent => lensMode != FPVideoLensMode.Composite;
+        internal bool UseFlow => !Independent && opticalFlow;
         public FPVideoProjection projection;
         public int width = 2048, height = 1024;
         public float videoBitrateMbps = 40;
@@ -47,6 +51,14 @@ namespace FuzzPhyte.Utility.Editor.Video
         public FPVideoToneCurve colorCurve;
         public float colorCurveStrength = 1, colorGamma = 1;
 
+        // Paired previews share the source calibration and only change the selected track.
+        internal FPVideoUnwrapSettings ForLens(int index)
+        {
+            var output = (FPVideoUnwrapSettings)MemberwiseClone();
+            output.lensMode = FPVideoLensFraming.Select(lensMode, index);
+            return output;
+        }
+
         internal FPVideoUnwrapSettings Snapshot()
         {
             var copy = (FPVideoUnwrapSettings)MemberwiseClone();
@@ -65,6 +77,9 @@ namespace FuzzPhyte.Utility.Editor.Video
 
         internal void Validate()
         {
+            if (!Enum.IsDefined(typeof(FPVideoLensMode), lensMode) ||
+                Independent && (sourceProjection != FPVideoSourceProjection.DualFisheye || projection != FPVideoProjection.Perspective))
+                throw new ArgumentException("Independent cameras require dual fisheye input and perspective framing.");
             if (stabilizeMotion && (!useFactoryCalibration || factoryCalibration == null || !factoryCalibration.reverseTracks || factoryCalibration.streamType != 4))
                 throw new ArgumentException("Motion stabilization requires the supported X6 factory projection and declared reversed track order.");
             if (!Finite(motionSmoothingSeconds) || motionSmoothingSeconds < .05f || motionSmoothingSeconds > 3 || !Finite(motionOffsetMilliseconds) || Math.Abs(motionOffsetMilliseconds) > 100 ||
@@ -90,6 +105,8 @@ namespace FuzzPhyte.Utility.Editor.Video
                 throw new ArgumentException("Output dimensions must be even, between 16 and 8192 pixels.");
             if (projection == FPVideoProjection.Equirectangular && width != height * 2)
                 throw new ArgumentException("Equirectangular output must have a 2:1 aspect ratio.");
+            if (projection == FPVideoProjection.EquirectangularCrop && horizontalFov * height / width > 180)
+                throw new ArgumentException("Spherical crop spans more than 180° vertically. Reduce horizontal FOV or height.");
             if (!Finite(horizontalFov) || !Finite(verticalFov) || horizontalFov < 1 || horizontalFov >= 179 || verticalFov < 1 || verticalFov >= 179)
                 throw new ArgumentException("View fields of view must be between 1 and 179 degrees (exclusive upper bound).");
             if (!Finite(lensFov) || lensFov < 180 || lensFov > 240 || !Finite(blendDegrees) || blendDegrees < .1f || blendDegrees > 30)
@@ -103,13 +120,13 @@ namespace FuzzPhyte.Utility.Editor.Video
                 throw new ArgumentException("Lens B requires FOV 180–240 degrees and positive normalized radii up to 1.");
             if (!Finite(seamYaw) || Math.Abs(seamYaw) > 180 || !Finite(seamWidth) || seamWidth < 0 || seamWidth > 60)
                 throw new ArgumentException("Seam yaw must be within ±180 degrees and seam width within 0–60 degrees.");
-            if (opticalFlow && (sourceProjection != FPVideoSourceProjection.DualFisheye || !useDirectionalSeam))
+            if (UseFlow && (sourceProjection != FPVideoSourceProjection.DualFisheye || !useDirectionalSeam))
                 throw new ArgumentException("Seam flow requires a dual-fisheye source and directional seam.");
-            if (opticalFlow && (flowResolution < 128 || flowResolution > 1024 || (flowResolution & (flowResolution - 1)) != 0 || flowIterations < 1 || flowIterations > 8 ||
+            if (UseFlow && (flowResolution < 128 || flowResolution > 1024 || (flowResolution & (flowResolution - 1)) != 0 || flowIterations < 1 || flowIterations > 8 ||
                 !Finite(flowMaxWarpDegrees) || flowMaxWarpDegrees < .1f || flowMaxWarpDegrees > 10 || !Finite(flowStrength) || flowStrength < 0 || flowStrength > 1 ||
                 !Finite(flowMinConfidence) || flowMinConfidence < .05f || flowMinConfidence > .95f))
                 throw new ArgumentException("Flow requires resolution 128/256/512/1024, 1–8 iterations, 0.1–10° warp, strength 0–1 and confidence 0.05–0.95.");
-            if (opticalFlow && flowTemporalSmoothing && (!Finite(flowSmoothingSeconds) || flowSmoothingSeconds < .01f || flowSmoothingSeconds > .5f ||
+            if (UseFlow && flowTemporalSmoothing && (!Finite(flowSmoothingSeconds) || flowSmoothingSeconds < .01f || flowSmoothingSeconds > .5f ||
                 !Finite(flowTemporalRejectDegrees) || flowTemporalRejectDegrees < .1f || flowTemporalRejectDegrees > 5))
                 throw new ArgumentException("Temporal smoothing requires response 0.01–0.5 seconds and motion rejection 0.1–5 degrees.");
         }
@@ -120,21 +137,7 @@ namespace FuzzPhyte.Utility.Editor.Video
 
         internal Vector3 OutputDirection(Vector2 uv)
         {
-            double longitude = (uv.x - .5) * Math.PI * 2;
-            Vector3 direction;
-            if (projection == FPVideoProjection.Perspective)
-            {
-                double tangent = Math.Tan(horizontalFov * Math.PI / 360);
-                direction = new Vector3((float)((uv.x * 2 - 1) * tangent), (float)((uv.y * 2 - 1) * tangent * height / width), 1).normalized;
-            }
-            else if (projection == FPVideoProjection.Cylindrical)
-                direction = new Vector3((float)Math.Sin(longitude), (float)((uv.y * 2 - 1) * Math.Tan(verticalFov * Math.PI / 360)), (float)Math.Cos(longitude)).normalized;
-            else
-            {
-                double latitude = (uv.y - .5) * Math.PI;
-                direction = new Vector3((float)(Math.Sin(longitude) * Math.Cos(latitude)), (float)Math.Sin(latitude), (float)(Math.Cos(longitude) * Math.Cos(latitude)));
-            }
-            return Quaternion.Euler(rotation) * direction;
+            return FPVideoVirtualCamera.Home(this, lensMode) * Quaternion.Euler(rotation) * FPVideoVirtualCamera.Ray(this,uv.x*2-1,uv.y*2-1);
         }
     }
 }

@@ -29,6 +29,9 @@ namespace FuzzPhyte.Utility.Editor.Video
             public double companionAudioOffsetSeconds;
             public string sourceDecodePrecision, processingPrecision, outputPrecision;
             public string motionMethod;
+            public string gpsTrack;
+            public FPVideoGpsOptions gpsOptions;
+            public FPVideoGpsAlignment gpsAlignment;
             public long audioSeekSampleFrame;
             public double audioPrerollSeconds;
             public string stitching;
@@ -38,6 +41,8 @@ namespace FuzzPhyte.Utility.Editor.Video
             public FPVideoManifestItem video;
         }
         private readonly FPVideoIsoMediaInfo info;
+        private readonly FPVideoGpsMetadata gps;
+        private double renderedSeconds;
         private readonly FPVideoUnwrapSettings settings;
         private readonly string temporaryPath;
         private readonly string sourceMotionProvenance;
@@ -83,14 +88,20 @@ namespace FuzzPhyte.Utility.Editor.Video
             return (a, b);
         }
 
-        internal FPVideoUnwrapExport(FPVideoNativeSource source, FPVideoUnwrapSettings settings, double start, double end, string outputPath, bool includeAudio, bool seekAudio = true, FPVideoCompanionAudio companion = null, float videoGain = 1, float companionGain = 1, double companionOffset = 0)
+        internal FPVideoUnwrapExport(FPVideoNativeSource source, FPVideoUnwrapSettings settings, double start, double end, string outputPath, bool includeAudio, bool seekAudio = true, FPVideoCompanionAudio companion = null, float videoGain = 1, float companionGain = 1, double companionOffset = 0, FPVideoGpsTimeline timeline = null)
         {
             settings.Validate();
+            if (settings.lensMode == FPVideoLensMode.Both) throw new ArgumentException("Choose one lens per MP4 file.");
             if (settings.stabilizeMotion && (source.Motion == null || !source.Motion.Ready || source.Motion.Error != null)) throw new InvalidOperationException("Wait for validated IMU motion before exporting stabilized video.");
             if (!source.Ready.IsCompletedSuccessfully) throw new InvalidOperationException("Source staging is not complete.");
             info = source.Info; this.settings = settings.Snapshot();
             sourceMotionProvenance = settings.stabilizeMotion ? source.Motion.Provenance : "Disabled";
             (firstFrame, endFrame) = FrameRange(info, start, end); frame = firstFrame;
+            if (timeline!=null)
+            {
+                if (timeline.frames.Length!=info.TimelineFrameCount || timeline.fps!=info.FrameRate) throw new InvalidDataException("GPS timeline does not match this video.");
+                gps=new FPVideoGpsMetadata(timeline,this.settings,source.Motion,firstFrame);
+            }
             OutputPath = Path.GetFullPath(outputPath);
             if (!string.Equals(Path.GetExtension(OutputPath), ".mp4", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose an MP4 output path.");
             if (File.Exists(OutputPath) || File.Exists(OutputPath + ".json")) throw new IOException("Output or its JSON report already exists. Choose a new filename.");
@@ -170,9 +181,10 @@ namespace FuzzPhyte.Utility.Editor.Video
                         if (double.IsNaN(pts) || Math.Abs(pts - expected / info.FrameRate) > .5 / info.FrameRate + .00001)
                             throw new InvalidDataException($"Unexpected video timestamp {pts:F6}; expected {expected / info.FrameRate:F6}. Export stopped to preserve timing.");
                         renderer.Render(sourceTexture, settings, settings.width, settings.height, sourceSeconds: pts, frameSeconds: 1 / info.FrameRate); renderer.ReadBack(outputTexture, false);
-                        gapPrimed = true;
+                        gapPrimed = true; renderedSeconds=pts;
                     }
                     if (!encoder.AddFrame(outputTexture)) throw new IOException("Unity's encoder rejected a video frame.");
+                    gps?.Add(frame,renderedSeconds);
                     frame++;
                     if (audio)
                     {
@@ -183,7 +195,7 @@ namespace FuzzPhyte.Utility.Editor.Video
                 }
                 if (frame < endFrame) return;
                 ReleaseMedia();
-                hashTask = Task.Run(() => FPVideoHashUtility.ComputeSHA256(temporaryPath));
+                hashTask = Task.Run(() => { gps?.Embed(temporaryPath); return FPVideoHashUtility.ComputeSHA256(temporaryPath); });
             }
             catch (Exception e) { Error = e.Message; Finished = true; Dispose(); }
         }
@@ -247,14 +259,17 @@ namespace FuzzPhyte.Utility.Editor.Video
                 processingPrecision = FPVideoUnwrapRenderer.SupportsHighPrecision ? "FP16 linear RGB" : "8-bit SDR fallback",
                 outputPrecision = "8-bit H.264 SDR",
                 motionMethod = settings.stabilizeMotion ? sourceMotionProvenance : "Disabled",
+                gpsTrack = gps==null ? "Disabled" : "meta/mett application/json • WGS84 • rotation XYZW, East/Up/North",
+                gpsOptions=gps?.data.options, gpsAlignment=gps?.data.alignment,
                 audioTrimMethod = AudioTrimMethod, audioSeekSampleFrame = audio ? audioStartSample / info.AudioChannels : 0,
                 audioPrerollSeconds = audio ? (firstSample - audioStartSample) / (double)(info.AudioSampleRate * info.AudioChannels) : 0,
-                flowMethod = settings.opticalFlow ? FPVideoFarneback.MethodVersion : "Disabled",
-                temporalMethod = settings.opticalFlow && settings.flowTemporalSmoothing ? "Confidence-gated vector EMA v1; reset at export In" : "Disabled",
+                flowMethod = settings.UseFlow ? FPVideoFarneback.MethodVersion : "Disabled",
+                temporalMethod = settings.UseFlow && settings.flowTemporalSmoothing ? "Confidence-gated vector EMA v1; reset at export In" : "Disabled",
                 colorMethod = settings.colorTuning ? "SDR output grade v3; creative curve " + settings.colorCurve : "Disabled",
-                stitching = (settings.sourceProjection == FPVideoSourceProjection.Equirectangular ? "Equirectangular reprojection without lens stitching" :
+                stitching = (settings.Independent ? settings.lensMode + " • independent 180° hemisphere, perspective crop" :
+                    settings.sourceProjection == FPVideoSourceProjection.Equirectangular ? "Equirectangular reprojection without lens stitching" :
                     (settings.useFactoryCalibration ? "Experimental X6 v6 unified-sphere lenses at infinity; translation not applied; " : "Equidistant lenses with ") + (settings.useDirectionalSeam ? "directional seam blending" : "angular edge-feather blending")) +
-                    (settings.opticalFlow ? "; experimental bidirectional polynomial flow" : "; no optical flow") +
+                    (settings.UseFlow ? "; experimental bidirectional polynomial flow" : "; no optical flow") +
                     (settings.stabilizeMotion ? "; experimental IMU stabilization" : "; no gyro stabilization") + ". MP4 spherical metadata is not injected.",
                 video = new FPVideoManifestItem { id = Path.GetFileNameWithoutExtension(OutputPath), version = "1.0.0", fileName = Path.GetFileName(OutputPath),
                     sha256 = Hash, contentLength = new FileInfo(temporaryPath).Length, downloadUrl = "" }

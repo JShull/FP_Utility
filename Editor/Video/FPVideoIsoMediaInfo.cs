@@ -12,6 +12,7 @@ namespace FuzzPhyte.Utility.Editor.Video
         internal int Width, Height, AudioChannels, AudioSampleRate;
         internal uint TimeScale, FrameDelta;
         internal long FrameCount;
+        internal long CreationUnixMs;
         internal double Duration;
         internal bool ConstantFrameRate = true;
         internal long MissingFrameIndex = -1;
@@ -64,6 +65,13 @@ namespace FuzzPhyte.Utility.Editor.Video
                         {
                             var child = Next(r, box.End);
                             if (child.Type == "trak") ReadTrack(r, child, info);
+                            if (child.Type=="mvhd" && child.End-child.Data>=12)
+                            {
+                                byte version=r.ReadByte();
+                                stream.Position=child.Data+4;
+                                ulong seconds=version==0 ? U32(r) : version==1 ? U64(r) : 0;
+                                if (seconds>=3029529600 && seconds<6185289600) info.CreationUnixMs=((long)seconds-2082844800)*1000;
+                            }
                             stream.Position = child.End;
                         }
                     }

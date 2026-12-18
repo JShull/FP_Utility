@@ -783,6 +783,44 @@ requires free temporary disk space equal to the source size and is removed when
 the source/window closes. Source and projected previews sit above an Audio
 Combine-style ruler, playhead and export In/Out bookends.
 
+#### Frame one or both 180° cameras
+
+With **Source layout** set to **Dual Fisheye**, choose **Projection → Lens
+processing**. **360°** keeps the original composite workflow. **Camera A** and
+**Camera B** use the corresponding physical lens alone. **Both** shows two
+synchronized previews with shared controls. Each camera has its own forward
+axis, so identical angles point in different physical directions. No BIN is
+needed for the viewer, MP4 or EXR.
+
+1. Load the source and apply the recording's factory calibration when available.
+   Choose a lens. A new default 2048 × 1024 panorama switches to a 1920 × 1080
+   perspective view. Existing perspective dimensions are retained.
+2. Drag to aim or enter local pitch, yaw and roll. Scroll over the preview or
+   enter **Horizontal FOV** in degrees to zoom the exported crop. Smaller angles
+   show a tighter view at the same output resolution. **Center** resets rotation.
+   To test the BlueBoat example, use Camera B at 72°, rotation (−70°, 15°, 0°)
+   with the X6 factory projection and IMU horizon leveling enabled.
+3. Scrub and watch the coverage label. **Fit pitch** finds the nearest whole
+   pitch that fits while keeping FOV, yaw and roll. **Fit FOV** sets the widest
+   horizontal angle that fits the displayed frame. **Fit range** checks every
+   frame from In to Out and sets one fixed FOV for the current view. In Both
+   mode, the fit must work for both lenses. Recheck after changing aspect,
+   rotation, calibration, stabilization or trim.
+4. Coverage measures the 180° hemisphere. Lens guards, occlusion and an
+   inaccurate sensor calibration can still affect visible pixels. Stripes in
+   preview mark unavailable rays, which export as black. No seam, optical flow
+   or pixels from the other lens are used. Color tuning applies to each view.
+5. **Both** appends `_A` and `_B` to MP4 and EXR filenames. The files are
+   exported in order. A completed first file stays available if the second is
+   cancelled. In reconstruction datasets a paired view expands into two views
+   per timestamp, A then B, with separate intrinsics records and orientations
+   at the same GPS camera position. No per-lens translation is estimated.
+   Save separate A and B views under **Reconstruction views** and export
+   **All saved views** to use different angles or FOVs for each camera.
+
+The Lens A/B entries on the 360° calibration toolbar are ungraded diagnostic
+previews. Use **Lens processing** for lens-relative framing and export.
+
 **Two-track INSV:** matching square lens tracks are staged
 into two temporary MP4 views. C# copies the container and changes the other video
 track's index box to a same-size `free` box; compressed samples and chunk offsets
@@ -840,13 +878,15 @@ factory-quality stitching or other codec/platform combinations. Offline ffprobe
 was used to inspect stream metadata and the encoded sample, not by the product.
 
 Choose the source layout explicitly: **Dual Fisheye** for two side-by-side lens
-circles, or **Equirectangular** for already stitched media. The three outputs are:
+circles, or **Equirectangular** for already stitched media. Output choices include
 
 - **Equirectangular:** full 360 × 180 degrees, requiring a 2:1 output size for
   the existing sphere playback workflow.
 - **Cylindrical:** full horizontal panorama with adjustable vertical FOV.
 - **Perspective:** flat camera view with horizontal FOV and aspect-correct
   vertical coverage.
+- **Equirectangular crop** with linear longitude and latitude around the
+  selected view. Vertical span equals the horizontal FOV divided by aspect.
 
 Use view rotation for framing; expand **Lens calibration** for normalized lens
 centers/radii, per-lens Euler rotations, full lens FOV and angular seam blending.
@@ -854,6 +894,114 @@ Defaults describe a generic equidistant dual-fisheye layout, not a calibrated
 Insta360 model. Experimental GPU seam correspondence is available after geometric
 alignment. Supported X6 factory projection and experimental gyro stabilization
 are opt-in below. Spherical MP4 metadata injection is not implemented.
+
+#### BlueBoat GPS and reconstruction images
+
+The **BlueBoat GPS** foldout below **IMU stabilization** is off by default.
+It uses just the loaded recording and the selected ArduPilot DataFlash BIN.
+The reader, coordinate conversions and metadata writers live in the Utility
+Editor assembly. No external decoder, GIS package or runtime script is required.
+
+1. Load a clocked INSV. For X6 use the embedded factory calibration with reversed
+   tracks. Stabilization remains optional. Both IMUs can be matched even with
+   stabilization disabled.
+2. Enable **Use BlueBoat BIN**, browse for a BIN, and choose **Analyze BIN &
+   generate GPS frames**. A new `<video>_FP` directory beside the video is the
+   default. The tool checks GPS coverage over the entire recording before using
+   it. The timeline shows corrected UTC, camera coordinates, elevation and fix
+   quality at the playhead. A positive manual adjustment samples later boat data.
+3. Set **Water elevation** in your declared vertical reference, **Lens above
+   water** at rest and **GPS to lens** in boat axes (right, up, forward), all in
+   metres. Zero values are usable placeholders. Height is the level lens height,
+   so the offset Y component contributes only the change under tilt. Disable
+   **Apply tilt to height** to keep elevation constant. The original altitude
+   stays in `Frames.csv`. There is no wave heave or geoid model. Only use the
+   exported height as an absolute altitude when the reference is known.
+4. Select **Regenerate from cache & save project** after changing GPS options
+   or to save views, trim, stabilization, calibration, and export choices.
+   **Open recording project** restores `Project.json`. Keep the original files
+   at their recorded paths. File lengths and modification times are checked,
+   along with a SHA-256 hash of `Telemetry.bin`. The cache stores the relevant
+   fixes and boat attitudes. Loading reconstructs the scrubber table from it.
+   `Alignment.json` and `Frames.csv` are inspection copies. Reanalyze after
+   replacing a source, choosing a fresh project directory if required.
+5. In **Scene visualization**, create the proxy, then scrub or play in Edit Mode.
+   The scene keeps an EditorOnly transform hierarchy. Parent a model under
+   `FP_BlueBoat_Recording/BlueBoat/Model`. The boat, antenna, physical camera
+   and virtual camera have distinct transforms. Cyan and amber show elapsed
+   and remaining track, yellow shows lens forward and white shows the selected
+   view. Scene drawing and optional follow are active while the tool is open.
+   The first aligned fix is the local origin. Unity X/Y/Z are east/up/north,
+   in metres. Save the scene to persist the hierarchy. Use **Use selected
+   recording root** to reconnect a selected proxy after closing the window.
+6. Choose **Perspective** for rectilinear reconstruction images. Set rotation,
+   resolution and horizontal FOV. In **Reconstruction views**, enable **Aim on
+   panorama**, click to centre the projected outline, then disable it to check
+   the actual export. **Aim along bow at playhead** sets a framing angle at
+   one instant. It does not override stabilization on subsequent frames.
+   Save named views to export several directions in one decode pass. For a full
+   panorama the Scene view shows a sphere instead of a pinhole frustum.
+7. Set In and exclusive Out. In **Reconstruction export** choose the current
+   camera or **All saved views**, a target and a new directory. **Skip after In**
+   is an initial source-frame offset. **Every N frames** is the stride. At
+   50 fps, 10 gives five images per second per view. The raw RGB estimate is
+   uncompressed. JPEG quality, EXIF geotags, camera files, pose columns, CSV
+   and JSON are selectable. PNG uses sidecars. A metadata-only export retains
+   the same image names. Completed datasets are never overwritten.
+
+**Clock and pose conventions.** The reader follows the BIN's FMT definitions
+for GPS, GPA, ATT and IMU instance zero, using GPS week/time-of-week with leap
+seconds and the onboard measurement clock where available. It rejects invalid
+fixes, gaps over 0.5 s in GPS or 0.25 s in attitude, and uncovered endpoints.
+The X6 millisecond timestamp takes precedence over the coarser MP4 movie
+creation time. Verify this fallback because some cameras write a different clock.
+Nearest sampling breaks ties toward the earlier fix. Interpolation uses the
+short longitude arc and retains quality fields from the nearer observation.
+
+The IMU modes compare smoothed angular speeds over a ±10 s search, reject
+ambiguous peaks and fit the camera-to-boat rotation from the full gyro vectors.
+Drift correction requires at least four accepted windows, a significant slope
+under 1,000 ppm and over 10 ms accumulated drift. Weak matches fall back to
+clock time or manual orientation. Check the bow and horizon. The mount trim
+is relative to the estimate when enabled, otherwise it is the entire mount
+rotation. The camera heading uses boat ATT yaw. A match score measures shared
+motion, not absolute heading accuracy. Clock correction, signal delays and
+mount errors remain possible. The GPS control is separate from the renderer’s
+camera IMU timing control.
+
+**Exchange files.** `V00_F00000010.jpg` means view zero and source frame ten.
+JPEG GPS IFDs include WGS84 position, UTC, elevation and estimated image
+direction. `Images.csv` and `Images.json` carry per-image geography and optional
+camera-to-world XYZW quaternions in Unity coordinates. `Recording.json` records
+the origin, alignment, settings and view order. For perspective views
+`Camera_NN.json` uses pixel focal length and a centred principal point. Other
+projections have zero pinhole focal length and explicit angular extents.
+
+| Target | Additional output and use |
+|---|---|
+| Generic | Common image and metadata files |
+| Meshroom | `CameraInit.csv` lists per-image parameters. All-perspective sets also provide `CameraInit.sfm` with AliceVision 1.2.1 views, absolute image paths and pixel intrinsics. |
+| RealityCapture / RealityScan | `FlightLog.csv` with filename, longitude, latitude, height. Choose the matching geographic order on import. |
+| iTwin Capture | `PhotoPositions.txt` with tab-separated filename, longitude, latitude, height for photo-position import |
+| ArcGIS Drone2Map | `GPS.csv` with headers and latitude before longitude |
+| Cesium | `Cameras.geojson` point features for the camera locations |
+| Gaussian splatting | `transforms.json` with perspective intrinsics and camera-to-world matrices in local ENU, OpenGL camera right/up/back |
+
+These files provide starting estimates for reconstruction. Inspect overlap,
+moving water, stitching artifacts, vertical reference, image direction and
+coordinate mappings before treating positions as constraints. Reconstruction
+software versions differ in import options. Profile generation alone does not
+establish end-to-end compatibility with a specific installation.
+
+**Timed MP4.** With **Embed GPS in MP4** enabled, use the ordinary MP4 export
+buttons. The encoder's temporary movie receives a `meta` track with `mett`
+entries of type `application/json`, one sample per output frame. Each contains
+the original frame number, corrected UTC, position, accuracy, effective
+rotation and projection. This is distinct from a global location or spherical
+playback tag. Readers must support timed metadata and this JSON schema.
+The video report hash includes the track. Disable GPS to keep the original
+video-only workflow. Treat geotagged media, projects and paths as sensitive
+when sharing.
 
 #### Processing precision and EXR frames
 

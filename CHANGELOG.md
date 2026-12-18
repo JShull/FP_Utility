@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Add independent Camera A, Camera B and synchronized Both previews to FP Video
+  Unwrap with lens-relative rotation, horizontal FOV zoom, hemisphere coverage,
+  frame and range fitting, paired MP4/EXR exports and per-view GPS poses.
+
+- Add optional BlueBoat DataFlash ingestion, camera and boat IMU alignment,
+  drift estimation, WGS84 frame tables, reusable recording projects and an
+  Edit Mode trajectory and camera proxy to FP Video Unwrap.
+- Add panorama framing, spherical crops, named virtual cameras, geotagged
+  JPEG and PNG sequence workflows, reconstruction sidecars and optional timed
+  MP4 GPS metadata. No new package or runtime dependency.
+- Verify encoded EXR pixel values directly in the precision regression test
+  so Gamma project texture import conversion does not change the measurement.
+
 ## [1.1.2] - 2026-11-17
 
 Lots of fixes and updates to 360 viewer and Insta 360 support

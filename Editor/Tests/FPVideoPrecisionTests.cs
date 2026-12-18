@@ -63,8 +63,17 @@ namespace FuzzPhyte.Utility.Editor.Tests
                 var imported = AssetDatabase.LoadAssetAtPath<Texture2D>(asset);
                 Assert.That(imported.width, Is.EqualTo(1024)); Assert.That(imported.height, Is.EqualTo(512));
                 var pixels = imported.GetPixels(); Assert.That(Levels(pixels, 1024, 256), Is.GreaterThanOrEqualTo(800));
-                float expected = QualitySettings.activeColorSpace == ColorSpace.Linear ? Ramp(512) : Mathf.GammaToLinearSpace(Ramp(512));
-                Assert.That(pixels[256 * 1024 + 512].r, Is.EqualTo(expected).Within(.002));
+                // Gamma projects transform linear EXR pixels during asset import, even with sRGBTexture off.
+                // Verify the actual encoded linear values independently of that importer conversion.
+                var decoded = new Texture2D(2, 2, TextureFormat.RGBAHalf, false, true);
+                try
+                {
+                    Assert.IsTrue(decoded.LoadImage(File.ReadAllBytes(path)));
+                    float expected = QualitySettings.activeColorSpace == ColorSpace.Linear ? Ramp(512) : Mathf.GammaToLinearSpace(Ramp(512));
+                    Assert.That(decoded.GetPixel(512, 256).r, Is.EqualTo(expected).Within(.002));
+                    Assert.That(Levels(decoded.GetPixels(), 1024, 256), Is.GreaterThanOrEqualTo(800));
+                }
+                finally { UnityEngine.Object.DestroyImmediate(decoded); }
                 string report = File.ReadAllText(path + ".json");
                 Assert.That(report, Does.Contain("Synthetic FP32")); Assert.That(report, Does.Contain("FP16 linear RGB")); Assert.That(report, Does.Contain("2.5"));
                 Assert.Throws<IOException>(() => FPVideoExrExport.WriteTexture(source, Settings(), path, "overwrite", 0, "unknown"));

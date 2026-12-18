@@ -9,7 +9,7 @@ namespace FuzzPhyte.Utility.Editor.Video
     using UnityEditor;
     using UnityEngine;
 
-    public sealed class FPVideoUnwrapWindow : EditorWindow
+    public sealed partial class FPVideoUnwrapWindow : EditorWindow
     {
         [SerializeField] private string sourcePath = "";
         [SerializeField] private string exportPath = "";
@@ -38,6 +38,8 @@ namespace FuzzPhyte.Utility.Editor.Video
         private FPVideoUnwrapPreview preview;
         private FPVideoUnwrapRenderer renderer;
         private FPVideoUnwrapExport export;
+        private Func<FPVideoUnwrapExport> nextCamera;
+        private string savedCameraA;
         [SerializeField] private float overlapMargin = .01f;
         private FPVideoOverlapSampler overlapSampler;
         private FPVideoOverlapAnalysis overlapResult;
@@ -52,7 +54,7 @@ namespace FuzzPhyte.Utility.Editor.Video
         private int timelineDrag; // 1 playhead, 2 In, 3 Out, 4 pan
         private double dragStart, dragViewStart, dragViewEnd;
         private Rect timelineRect;
-        private bool Busy => (export != null && !export.Finished) || overlapSampler != null;
+        private bool Busy => (export != null && !export.Finished) || overlapSampler != null || gpsJob!=null || sequence!=null;
         private double Duration => source?.Info.Duration ?? 0;
         private static readonly Color PlayheadColor = new Color(1, .72f, .25f, .95f);
         private static readonly Color InColor = new Color(.25f, .75f, 1, .95f);
@@ -71,20 +73,27 @@ namespace FuzzPhyte.Utility.Editor.Video
             loadPending = !string.IsNullOrEmpty(sourcePath) && File.Exists(sourcePath);
             if (!string.IsNullOrEmpty(companionPath) && File.Exists(companionPath)) LoadCompanion(companionPath);
             EditorApplication.update += Tick; Undo.undoRedoPerformed += UndoChanged;
+            SceneView.duringSceneGui += DrawBoatScene;
         }
         private void OnDisable()
         {
             EditorApplication.update -= Tick; Undo.undoRedoPerformed -= UndoChanged;
-            export?.Dispose(); export = null; ReleaseSource();
+            SceneView.duringSceneGui -= DrawBoatScene;
+            nextCamera = null; export?.Dispose(); export = null; ReleaseSource();
             companionAudio = null; companionLoad = null;
         }
-        private void UndoChanged() { dirty = true; playing = false; Repaint(); }
+        private void UndoChanged()
+        {
+            if (gps!=null && JsonUtility.ToJson(gpsOptions)!=JsonUtility.ToJson(gps.options)) gps=null;
+            dirty = true; playing = false; Repaint();
+        }
         private void ReleaseSource()
         {
+            ReleaseGps();
             overlapSampler?.Dispose(); overlapSampler=null; overlapResult=null; overlapPending=false; overlapFailure=null;
             if(overlapMap!=null)DestroyImmediate(overlapMap); overlapMap=null;
             cameraMetadata = null; metadataNotice = null;
-            playing = false; preview?.Dispose(); preview = null; renderer?.Dispose(); renderer = null; source?.Dispose(); source = null;
+            playing = false; preview?.Dispose(); preview = null; ReleaseRenderers(); source?.Dispose(); source = null;
         }
         private void LoadSource()
         {
@@ -104,6 +113,7 @@ namespace FuzzPhyte.Utility.Editor.Video
                 if (settings.stabilizeMotion) source.LoadMotion(cameraMetadata);
                 if (reloadRange || exportOut <= 0 || exportOut > Duration) { exportIn = playhead = viewStart = 0; exportOut = viewEnd = Duration; }
                 reloadRange = false; dirty = true; notice = "Preparing native source…";
+                try { RestoreGps(); } catch (Exception e) { error=e.Message; }
             }
             catch (Exception e) { error = e.Message; ReleaseSource(); }
         }
@@ -153,13 +163,29 @@ namespace FuzzPhyte.Utility.Editor.Video
                     Repaint();return;
                 }
                 if (source?.Motion != null && !source.Motion.Ready && source.Motion.Error == null) { source.Motion.Update(); Repaint(); }
+                if (TickGpsJobs()) return;
                 if (Busy)
                 {
                     export.Tick();
                     if (export.Finished)
                     {
+                        var next = nextCamera;
+                        nextCamera = null;
                         if (!export.Succeeded) error = export.Error;
-                        else { notice = "Saved " + export.OutputPath + " • SHA-256 " + export.Hash; AssetDatabase.Refresh(); }
+                        else if (next != null)
+                        {
+                            savedCameraA = export.OutputPath;
+                            export.Dispose(); export = null;
+                            export = next();
+                            notice = "Saved Camera A. Exporting Camera B…";
+                            Repaint(); return;
+                        }
+                        else
+                        {
+                            notice = savedCameraA == null ? "Saved " + export.OutputPath + " • SHA-256 " + export.Hash
+                                : "Saved " + savedCameraA + " and " + export.OutputPath;
+                            AssetDatabase.Refresh();
+                        }
                     }
                     if (export.Finished || now >= nextExportRepaint)
                     { if (!export.Finished) notice = export.Status; nextExportRepaint = now + .1; Repaint(); }
@@ -191,14 +217,27 @@ namespace FuzzPhyte.Utility.Editor.Video
                 if (changed) dirty = true;
                 if (changed && preview.UsesGpu && wasPlaying)
                 { playhead=Math.Min(exportOut,preview.PresentedSeconds);playStartOffset=playhead;playStartTime=now; }
+                UpdateBoat();
                 bool rendered = dirty && preview.Texture != null;
                 if (rendered)
                 {
-                    settings.Validate(); int width = Math.Min(Math.Min(4096, (int)(1024 * imageZoom)), settings.width); int height = Math.Max(1, (int)Math.Round((double)width * settings.height / settings.width));
-                    renderer.SetMotion(source.Motion);
-                    renderer.Render(preview.Texture, settings, width, height,
-                        settings.sourceProjection == FPVideoSourceProjection.DualFisheye ? calibrationView : FPVideoCalibrationView.Composite, overlayMix, differenceGain,
-                        preview.PresentedSeconds,1 / source.Info.FrameRate); dirty = false;
+                    settings.Validate(); int width = Math.Min(Math.Min(4096, (int)(1024 * (settings.Independent ? 1 : imageZoom))), settings.width); int height = Math.Max(1, (int)Math.Round((double)width * settings.height / settings.width));
+                    if (!Paired && secondRenderer != null) { secondRenderer.Dispose(); secondRenderer = null; }
+                    if (settings.Independent) RenderLensPreview(width, height);
+                    else
+                    {
+                        renderer.SetMotion(source.Motion);
+                        var displayed = settings;
+                        if (Overview)
+                        {
+                            displayed=settings.Snapshot(); displayed.projection=FPVideoProjection.Equirectangular;
+                            displayed.rotation=Vector3.zero; displayed.width=width; displayed.height=height=width/2;
+                        }
+                        renderer.Render(preview.Texture, displayed, width, height,
+                            settings.sourceProjection == FPVideoSourceProjection.DualFisheye ? calibrationView : FPVideoCalibrationView.Composite, overlayMix, differenceGain,
+                            preview.PresentedSeconds,1 / source.Info.FrameRate);
+                    }
+                    dirty = false;
                 }
                 if (changed || rendered || playing || dirty || timelineDrag != 0) Repaint();
             }
@@ -271,7 +310,7 @@ namespace FuzzPhyte.Utility.Editor.Video
             bool nextGpu=EditorGUILayout.Toggle(new GUIContent("GPU texture preview","Experimental Unity VideoPlayer backend. Frames stay in render textures; no managed pixel upload/readback. Native hardware-decoder selection depends on Unity, OS and driver. Export retains the exact Editor decoder."),gpuPreview);
             if (EditorGUI.EndChangeCheck())
             {
-                previewMaxWidth=nextPreviewWidth;gpuPreview=nextGpu;playing=false;preview?.Dispose();preview=null;renderer?.Dispose();renderer=null;dirty=true;
+                previewMaxWidth=nextPreviewWidth;gpuPreview=nextGpu;playing=false;preview?.Dispose();preview=null;ReleaseRenderers();dirty=true;
             }
             if (gpuPreview) EditorGUILayout.HelpBox("Experimental native GPU textures with matched lens frames and asynchronous seeking. Queues Editor player-loop updates. Export uses the existing full-resolution decoder. Turn this off to return to CPU preview.",MessageType.Info);
             EditorGUILayout.Space(6); GUILayout.Label("Projection", EditorStyles.boldLabel);
@@ -282,14 +321,19 @@ namespace FuzzPhyte.Utility.Editor.Video
                 EditorGUI.BeginChangeCheck();
                 EditorGUILayout.PropertyField(data.FindPropertyRelative("sourceProjection"), new GUIContent("Source layout"));
                 if (data.FindPropertyRelative("sourceProjection").enumValueIndex != (int)FPVideoSourceProjection.DualFisheye) data.FindPropertyRelative("useFactoryCalibration").boolValue = false;
-                EditorGUILayout.PropertyField(data.FindPropertyRelative("projection"), new GUIContent("Output view"));
+                bool independent = DrawLensSelector(data);
+                if (!independent) EditorGUILayout.PropertyField(data.FindPropertyRelative("projection"), new GUIContent("Output view"));
                 EditorGUILayout.PropertyField(data.FindPropertyRelative("width")); EditorGUILayout.PropertyField(data.FindPropertyRelative("height"));
                 EditorGUILayout.PropertyField(data.FindPropertyRelative("videoBitrateMbps"), new GUIContent("Export bitrate (Mbps)"));
-                if ((FPVideoProjection)data.FindPropertyRelative("projection").enumValueIndex == FPVideoProjection.Perspective)
-                    EditorGUILayout.PropertyField(data.FindPropertyRelative("horizontalFov"), new GUIContent("Horizontal FOV"));
-                if ((FPVideoProjection)data.FindPropertyRelative("projection").enumValueIndex == FPVideoProjection.Cylindrical)
-                    EditorGUILayout.PropertyField(data.FindPropertyRelative("verticalFov"), new GUIContent("Vertical FOV"));
-                EditorGUILayout.PropertyField(data.FindPropertyRelative("rotation"), new GUIContent("View rotation"));
+                if (!independent)
+                {
+                    if ((FPVideoProjection)data.FindPropertyRelative("projection").enumValueIndex == FPVideoProjection.Perspective ||
+                        (FPVideoProjection)data.FindPropertyRelative("projection").enumValueIndex == FPVideoProjection.EquirectangularCrop)
+                        EditorGUILayout.PropertyField(data.FindPropertyRelative("horizontalFov"), new GUIContent("Horizontal FOV"));
+                    if ((FPVideoProjection)data.FindPropertyRelative("projection").enumValueIndex == FPVideoProjection.Cylindrical)
+                        EditorGUILayout.PropertyField(data.FindPropertyRelative("verticalFov"), new GUIContent("Vertical FOV"));
+                    EditorGUILayout.PropertyField(data.FindPropertyRelative("rotation"), new GUIContent("View rotation"));
+                }
                 EditorGUILayout.PropertyField(data.FindPropertyRelative("flipX")); EditorGUILayout.PropertyField(data.FindPropertyRelative("flipY"));
                 colorExpanded = EditorGUILayout.Foldout(colorExpanded,"Color tuning",true);
                 if (colorExpanded)
@@ -327,7 +371,7 @@ namespace FuzzPhyte.Utility.Editor.Video
                             GUI.changed = true;
                         }
                     }
-                    EditorGUILayout.HelpBox("Applied to Composite preview and export after stitching. Source and calibration diagnostics stay ungraded. SDR output; no automatic camera Log/HDR conversion. Lens calibration files preserve your current color tuning.",MessageType.Info);
+                    EditorGUILayout.HelpBox("Applied to the framed preview and export. Source and calibration diagnostics stay ungraded. SDR output; no automatic camera Log/HDR conversion. Lens calibration files preserve your current color tuning.",MessageType.Info);
                 }
                 lensExpanded = EditorGUILayout.Foldout(lensExpanded, "Lens calibration", true);
                 if (lensExpanded && settings.sourceProjection == FPVideoSourceProjection.DualFisheye)
@@ -337,7 +381,7 @@ namespace FuzzPhyte.Utility.Editor.Video
                     using (new EditorGUI.DisabledScope(factoryActive))
                     EditorGUILayout.PropertyField(data.FindPropertyRelative("calibrationName"), new GUIContent(factoryActive ? "Manual calibration name" : "Calibration name"));
                     EditorGUILayout.PropertyField(data.FindPropertyRelative("lensFov"), new GUIContent(factoryActive ? "Coverage full FOV (°)" : "A / shared full FOV"));
-                    EditorGUILayout.PropertyField(data.FindPropertyRelative("blendDegrees"), new GUIContent("Legacy edge feather (°)"));
+                    if (!independent) EditorGUILayout.PropertyField(data.FindPropertyRelative("blendDegrees"), new GUIContent("Legacy edge feather (°)"));
                     using (new EditorGUI.DisabledScope(factoryActive))
                     {
                     EditorGUILayout.PropertyField(data.FindPropertyRelative("leftCenter"), new GUIContent("Lens A center")); EditorGUILayout.PropertyField(data.FindPropertyRelative("rightCenter"), new GUIContent("Lens B center"));
@@ -350,39 +394,43 @@ namespace FuzzPhyte.Utility.Editor.Video
                         EditorGUILayout.PropertyField(data.FindPropertyRelative("rightLensRadius"), new GUIContent("Lens B radius"));
                     }
                     }
-                    EditorGUILayout.Space(4); GUILayout.Label("Seam placement", EditorStyles.boldLabel);
-                    EditorGUILayout.PropertyField(data.FindPropertyRelative("useDirectionalSeam"), new GUIContent("Directional seam"));
-                    if (data.FindPropertyRelative("useDirectionalSeam").boolValue)
+                    if (!independent)
                     {
-                        EditorGUILayout.Slider(data.FindPropertyRelative("seamYaw"), -180, 180, new GUIContent("Seam yaw (°)"));
-                        EditorGUILayout.Slider(data.FindPropertyRelative("seamWidth"), 0, 60, new GUIContent("Blend width (°)"));
-                    }
-                    EditorGUILayout.HelpBox("Freeze a frame. Compare Lens A/B, then use Overlap Overlay or Difference to align stationary features. Directional seam controls mixing, not geometry. Close objects can retain parallax after alignment.", MessageType.Info);
-                    EditorGUILayout.Space(4); GUILayout.Label("GPU seam flow (experimental)", EditorStyles.boldLabel);
-                    using (new EditorGUI.DisabledScope(!FPVideoFarneback.Supported && !data.FindPropertyRelative("opticalFlow").boolValue))
-                        EditorGUILayout.PropertyField(data.FindPropertyRelative("opticalFlow"), new GUIContent("Farnebäck correction"));
-                    if (data.FindPropertyRelative("opticalFlow").boolValue)
-                    {
-                        data.FindPropertyRelative("useDirectionalSeam").boolValue = true;
-                        var resolution = data.FindPropertyRelative("flowResolution");
-                        resolution.intValue = EditorGUILayout.IntPopup("Flow resolution", resolution.intValue, new[] {"128", "256", "512", "1024"}, new[] {128,256,512,1024});
-                        EditorGUILayout.IntSlider(data.FindPropertyRelative("flowIterations"),1,8,new GUIContent("Iterations"));
-                        EditorGUILayout.Slider(data.FindPropertyRelative("flowMaxWarpDegrees"),.1f,10,new GUIContent("Max warp (°)"));
-                        EditorGUILayout.Slider(data.FindPropertyRelative("flowStrength"),0,1,new GUIContent("Warp strength"));
-                        EditorGUILayout.Slider(data.FindPropertyRelative("flowMinConfidence"),.05f,.95f,new GUIContent("Min confidence"));
-                        EditorGUILayout.PropertyField(data.FindPropertyRelative("flowTemporalSmoothing"),new GUIContent("Temporal smoothing"));
-                        if (data.FindPropertyRelative("flowTemporalSmoothing").boolValue)
+                        EditorGUILayout.Space(4); GUILayout.Label("Seam placement", EditorStyles.boldLabel);
+                        EditorGUILayout.PropertyField(data.FindPropertyRelative("useDirectionalSeam"), new GUIContent("Directional seam"));
+                        if (data.FindPropertyRelative("useDirectionalSeam").boolValue)
                         {
-                            EditorGUILayout.Slider(data.FindPropertyRelative("flowSmoothingSeconds"),.01f,.5f,new GUIContent("Response time (s)","Higher values steady the seam but increase lag. Start at 0.08 seconds."));
-                            EditorGUILayout.Slider(data.FindPropertyRelative("flowTemporalRejectDegrees"),.1f,5,new GUIContent("Motion reset (°)","Reject history when vectors disagree by this angle. Lower values follow motion sooner."));
+                            EditorGUILayout.Slider(data.FindPropertyRelative("seamYaw"), -180, 180, new GUIContent("Seam yaw (°)"));
+                            EditorGUILayout.Slider(data.FindPropertyRelative("seamWidth"), 0, 60, new GUIContent("Blend width (°)"));
                         }
-                        EditorGUILayout.HelpBox("Reference A stays fixed; uncertain matches retain the ordinary seam blend. Temporal smoothing filters reliable vectors on consecutive frames, resets on seeks and calibration changes, and rejects changing imagery. It can lag moving edges. Inspect a short moving export before a full clip.",MessageType.Warning);
+                        EditorGUILayout.HelpBox("Freeze a frame. Compare Lens A/B, then use Overlap Overlay or Difference to align stationary features. Directional seam controls mixing, not geometry. Close objects can retain parallax after alignment.", MessageType.Info);
+                        EditorGUILayout.Space(4); GUILayout.Label("GPU seam flow (experimental)", EditorStyles.boldLabel);
+                        using (new EditorGUI.DisabledScope(!FPVideoFarneback.Supported && !data.FindPropertyRelative("opticalFlow").boolValue))
+                            EditorGUILayout.PropertyField(data.FindPropertyRelative("opticalFlow"), new GUIContent("Farnebäck correction"));
+                        if (data.FindPropertyRelative("opticalFlow").boolValue)
+                        {
+                            data.FindPropertyRelative("useDirectionalSeam").boolValue = true;
+                            var resolution = data.FindPropertyRelative("flowResolution");
+                            resolution.intValue = EditorGUILayout.IntPopup("Flow resolution", resolution.intValue, new[] {"128", "256", "512", "1024"}, new[] {128,256,512,1024});
+                            EditorGUILayout.IntSlider(data.FindPropertyRelative("flowIterations"),1,8,new GUIContent("Iterations"));
+                            EditorGUILayout.Slider(data.FindPropertyRelative("flowMaxWarpDegrees"),.1f,10,new GUIContent("Max warp (°)"));
+                            EditorGUILayout.Slider(data.FindPropertyRelative("flowStrength"),0,1,new GUIContent("Warp strength"));
+                            EditorGUILayout.Slider(data.FindPropertyRelative("flowMinConfidence"),.05f,.95f,new GUIContent("Min confidence"));
+                            EditorGUILayout.PropertyField(data.FindPropertyRelative("flowTemporalSmoothing"),new GUIContent("Temporal smoothing"));
+                            if (data.FindPropertyRelative("flowTemporalSmoothing").boolValue)
+                            {
+                                EditorGUILayout.Slider(data.FindPropertyRelative("flowSmoothingSeconds"),.01f,.5f,new GUIContent("Response time (s)","Higher values steady the seam but increase lag. Start at 0.08 seconds."));
+                                EditorGUILayout.Slider(data.FindPropertyRelative("flowTemporalRejectDegrees"),.1f,5,new GUIContent("Motion reset (°)","Reject history when vectors disagree by this angle. Lower values follow motion sooner."));
+                            }
+                            EditorGUILayout.HelpBox("Reference A stays fixed; uncertain matches retain the ordinary seam blend. Temporal smoothing filters reliable vectors on consecutive frames, resets on seeks and calibration changes, and rejects changing imagery. It can lag moving edges. Inspect a short moving export before a full clip.",MessageType.Warning);
+                        }
+                        if (!FPVideoFarneback.Supported) EditorGUILayout.HelpBox("This graphics device does not support float32 compute flow. Ordinary stitching remains available.",MessageType.Info);
                     }
-                    if (!FPVideoFarneback.Supported) EditorGUILayout.HelpBox("This graphics device does not support float32 compute flow. Ordinary stitching remains available.",MessageType.Info);
                 }
                 DrawMotionControls(data);
                 if (EditorGUI.EndChangeCheck()) { serialized.ApplyModifiedProperties(); dirty = true; error = null; playing = false; preview?.Pause(); if (!settings.useFactoryCalibration || settings.factoryCalibration?.reverseTracks != true) settings.stabilizeMotion = false; if (settings.sourceProjection != FPVideoSourceProjection.DualFisheye) { calibrationView = FPVideoCalibrationView.Composite; settings.opticalFlow = false; settings.stabilizeMotion = false; } }
                 else serialized.ApplyModifiedProperties();
+                DrawGps();
                 if (lensExpanded && settings.sourceProjection == FPVideoSourceProjection.DualFisheye)
                 {
                     using (new EditorGUILayout.HorizontalScope())
@@ -428,7 +476,7 @@ namespace FuzzPhyte.Utility.Editor.Video
                     bool nextFastAudio = EditorGUILayout.Toggle(new GUIContent("Fast audio trim", "Seek near In and decode five seconds of audio preroll on qualified Windows Unity 6000.6 / 48 kHz sources. Disable to decode audio from the recording start."), fastAudioTrim);
                     if (EditorGUI.EndChangeCheck()) { Undo.RecordObject(this, "Change audio trimming"); fastAudioTrim = nextFastAudio; }
                 }
-                EditorGUILayout.LabelField($"Video budget ~{settings.videoBitrateMbps * Math.Max(0, exportOut - exportIn) / 8000:F2} GB (actual varies)", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField($"Video budget ~{FPVideoLensFraming.Count(settings.lensMode) * settings.videoBitrateMbps * Math.Max(0, exportOut - exportIn) / 8000:F2} GB (actual varies)", EditorStyles.miniLabel);
             }
             EditorGUILayout.HelpBox("Geometric lens calibration is required. Seam flow and IMU stabilization are experimental and opt-in. Spherical MP4 tags are not injected.", MessageType.Info);
             if (source != null && !source.Info.CanExportTiming) EditorGUILayout.HelpBox("Unsupported variable frame timing detected. Video export is disabled.", MessageType.Warning);
@@ -604,7 +652,7 @@ namespace FuzzPhyte.Utility.Editor.Video
             {
                 settings.Validate();
                 if (settings.stabilizeMotion && source?.Motion?.Ready != true) return source?.Motion?.Status ?? "Load IMU motion before exporting stabilized video.";
-                if (settings.opticalFlow && !FPVideoFarneback.Supported) return "Disable seam flow: this graphics device does not support its compute/float32 requirements.";
+                if (settings.UseFlow && !FPVideoFarneback.Supported) return "Disable seam flow: this graphics device does not support its compute/float32 requirements.";
                 if (preview == null || source == null) return "Load a source and wait for its first decoded frame.";
                 if (includeAudio && companionLoad != null) return "Wait for the companion WAV to load.";
                 if (includeAudio && !string.IsNullOrEmpty(companionPath) && companionAudio == null) return "Load a valid companion WAV or clear it.";
@@ -615,6 +663,7 @@ namespace FuzzPhyte.Utility.Editor.Video
         }
         private void DrawActions()
         {
+            DrawGpsProgress();
             string validation = ValidationError();
             if (validation != null) EditorGUILayout.HelpBox(validation, MessageType.Warning);
             using (new EditorGUI.DisabledScope(Busy || validation != null))
@@ -623,9 +672,14 @@ namespace FuzzPhyte.Utility.Editor.Video
                 string nextPath = EditorGUILayout.TextField(new GUIContent("Output MP4", "Enter a full output path to export directly. Leave empty to use the Save dialog."), exportPath);
                 if (EditorGUI.EndChangeCheck()) { Undo.RecordObject(this, "Change video output path"); exportPath = nextPath; }
                 Color previous = GUI.backgroundColor; GUI.backgroundColor = FP_Utility_Editor.OkayColor;
-                if (GUILayout.Button("Export selected range…", GUILayout.Height(30))) StartExport(false);
-                GUI.backgroundColor = previous;
-                if (GUILayout.Button("Export 2-second test at playhead…")) StartExport(true);
+                bool pendingGps = useBin && embedGps && !GpsReady;
+                using (new EditorGUI.DisabledScope(pendingGps))
+                {
+                    if (GUILayout.Button("Export selected range…", GUILayout.Height(30))) StartExport(false);
+                    GUI.backgroundColor = previous;
+                    if (GUILayout.Button("Export 2-second test at playhead…")) StartExport(true);
+                }
+                if (pendingGps) EditorGUILayout.HelpBox("Generate GPS frames or disable MP4 GPS embedding.", MessageType.Info);
                 EditorGUI.BeginChangeCheck();
                 string nextExr = EditorGUILayout.TextField(new GUIContent("Output EXR", "Full path for one processed half-float frame. If empty, a frame filename is derived from Output MP4. Native video decode remains 8-bit."), exrPath);
                 if (EditorGUI.EndChangeCheck()) { Undo.RecordObject(this, "Change EXR output path"); exrPath = nextExr; }
@@ -633,7 +687,10 @@ namespace FuzzPhyte.Utility.Editor.Video
                     if (GUILayout.Button("Export current frame (16-bit EXR)…")) ExportExrFrame();
             }
             if (overlapSampler!=null && GUILayout.Button("Cancel overlap analysis")) { overlapSampler.Dispose(); overlapSampler=null; notice="Overlap analysis cancelled."; }
-            if (export != null && !export.Finished && GUILayout.Button("Cancel export")) { export.Dispose(); export = null; notice = "Export cancelled; partial files removed."; }
+            if (export != null && !export.Finished && GUILayout.Button("Cancel export")) {
+                nextCamera = null; export.Dispose(); export = null;
+                notice = savedCameraA == null ? "Export cancelled. Partial files removed." : "Camera B cancelled. Saved " + savedCameraA;
+            }
             using (new EditorGUI.DisabledScope(export == null || !export.Succeeded))
                 if (GUILayout.Button("Reveal completed output")) EditorUtility.RevealInFinder(export.OutputPath);
         }
@@ -652,12 +709,32 @@ namespace FuzzPhyte.Utility.Editor.Video
                 if (string.IsNullOrEmpty(path)) path = EditorUtility.SaveFilePanel("Export processed EXR frame", Path.GetDirectoryName(source.OriginalPath), "VideoFrame", "exr");
                 if (string.IsNullOrEmpty(path)) { notice = "No output selected. Enter a full Output EXR path if the Save dialog is unavailable."; return; }
                 EditorUtility.DisplayProgressBar("Export EXR frame", "Decoding the full-resolution displayed source frame and processing in FP16…", .5f);
-                FPVideoExrExport.Write(source, settings, seconds, path);
-                notice = "Saved " + path + " • FP16 linear processing/output; native video decode remains 8-bit.";
+                if (Paired)
+                {
+                    var paths = PairPaths(path);
+                    FPVideoExrExport.Write(source, settings.ForLens(0), seconds, paths.a);
+                    FPVideoExrExport.Write(source, settings.ForLens(1), seconds, paths.b);
+                    notice = "Saved " + paths.a + " and " + paths.b;
+                }
+                else
+                {
+                    FPVideoExrExport.Write(source, settings, seconds, path);
+                    notice = "Saved " + path + " • FP16 linear processing/output; native video decode remains 8-bit.";
+                }
             }
             catch (Exception e) { error = e.Message; }
             finally { EditorUtility.ClearProgressBar(); }
         }
+        private static (string a, string b) PairPaths(string path)
+        {
+            string a = FPVideoLensFraming.OutputPath(path, FPVideoLensMode.CameraA);
+            string b = FPVideoLensFraming.OutputPath(path, FPVideoLensMode.CameraB);
+            foreach (string target in new[] { a, b })
+                if (File.Exists(target) || File.Exists(target + ".json"))
+                    throw new IOException("Output or report already exists for " + target);
+            return (a, b);
+        }
+
         private void StartExport(bool test)
         {
             string path = exportPath.Trim();
@@ -669,9 +746,26 @@ namespace FuzzPhyte.Utility.Editor.Video
             {
                 if (!Path.IsPathRooted(path) || !string.Equals(Path.GetExtension(path), ".mp4", StringComparison.OrdinalIgnoreCase))
                     throw new ArgumentException("Output MP4 must be a full path ending in .mp4.");
+                nextCamera = null; savedCameraA = null;
                 export?.Dispose();
                 double start = test ? Math.Min(playhead, Duration - 1 / source.Info.FrameRate) : exportIn;
-                export = new FPVideoUnwrapExport(source, settings, start, test ? Math.Min(Duration, start + 2) : exportOut, path, includeAudio, fastAudioTrim, includeAudio ? companionAudio : null, videoAudioGain, companionAudioGain, companionAudioOffset);
+                if (useBin && embedGps && (!GpsReady || !project.Current())) throw new InvalidDataException("Regenerate GPS frames before exporting.");
+                double end = test ? Math.Min(Duration, start + 2) : exportOut;
+                var timeline = useBin && embedGps ? gps : null;
+                bool audio = includeAudio, seek = fastAudioTrim;
+                var companion = audio ? companionAudio : null;
+                float vg = videoAudioGain, cg = companionAudioGain;
+                double offset = companionAudioOffset;
+                FPVideoUnwrapExport Begin(FPVideoUnwrapSettings s, string output) =>
+                    new FPVideoUnwrapExport(source, s, start, end, output, audio, seek, companion, vg, cg, offset, timeline);
+                if (Paired)
+                {
+                    var paths = PairPaths(path);
+                    var second = settings.ForLens(1).Snapshot();
+                    export = Begin(settings.ForLens(0), paths.a);
+                    nextCamera = () => Begin(second, paths.b);
+                }
+                else export = Begin(settings, path);
             }
             catch (Exception e) { error = e.Message; export = null; }
         }
@@ -686,7 +780,7 @@ namespace FuzzPhyte.Utility.Editor.Video
                 if (GUILayout.Button("▶", EditorStyles.toolbarButton, GUILayout.Width(26))) Step(1);
                 EditorGUI.BeginChangeCheck(); double value = EditorGUILayout.DoubleField(playhead, GUILayout.Width(90)); if (EditorGUI.EndChangeCheck()) Seek(value);
                 GUILayout.Label("s", GUILayout.Width(12)); GUILayout.FlexibleSpace();
-                sourceVisible = GUILayout.Toggle(sourceVisible, "Source", EditorStyles.toolbarButton);
+                if (!Paired) sourceVisible = GUILayout.Toggle(sourceVisible, "Source", EditorStyles.toolbarButton);
                 if (GUILayout.Button("Calibration", EditorStyles.toolbarButton, GUILayout.Width(72))) lensExpanded = !lensExpanded;
                 if (GUILayout.Button("Fit", EditorStyles.toolbarButton, GUILayout.Width(30))) { viewStart = 0; viewEnd = Duration; }
             }
@@ -694,7 +788,13 @@ namespace FuzzPhyte.Utility.Editor.Video
         private void DrawPreviews()
         {
             Rect area = GUILayoutUtility.GetRect(100, 100, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-            if (sourceVisible)
+            if (Paired)
+            {
+                float half = (area.width - 6) * .5f;
+                DrawImage(new Rect(area.x, area.y, half, area.height), firstCoverage ?? "Camera A", renderer?.Output, true);
+                DrawImage(new Rect(area.x + half + 6, area.y, half, area.height), secondCoverage ?? "Camera B", secondRenderer?.Output, true);
+            }
+            else if (sourceVisible)
             {
                 float split = area.width * previewSplit;
                 DrawImage(new Rect(area.x, area.y, split - 3, area.height), "Source • dual fisheye / panorama", preview?.Texture);
@@ -707,7 +807,7 @@ namespace FuzzPhyte.Utility.Editor.Video
             }
             else DrawImage(area, PreviewLabel, renderer?.Output, true);
         }
-        private string PreviewLabel => settings.projection + " • " + ObjectNames.NicifyVariableName(calibrationView.ToString()) + " (preview)";
+        private string PreviewLabel => settings.Independent ? firstCoverage ?? LensLabels[(int)settings.lensMode] : Overview ? "Panorama • click to aim the selected camera" : settings.projection + " • " + ObjectNames.NicifyVariableName(calibrationView.ToString()) + " (preview)";
         private void DrawImage(Rect panel, string label, Texture texture, bool calibrationSurface = false)
         {
             GUI.Box(panel, GUIContent.none, EditorStyles.helpBox);
@@ -726,7 +826,9 @@ namespace FuzzPhyte.Utility.Editor.Video
             if (!calibrationSurface) GUI.DrawTexture(fitted, texture, ScaleMode.StretchToFill, false);
             else
             {
-                GUI.DrawTextureWithTexCoords(fitted, texture, CalibrationUv(imageZoom, imagePan), false);
+                if (settings.Independent) GUI.DrawTexture(fitted, texture, ScaleMode.StretchToFill, false);
+                else GUI.DrawTextureWithTexCoords(fitted, texture, CalibrationUv(imageZoom, imagePan), false);
+                if (Overview) DrawFootprint(fitted);
                 if (calibrationGrid)
                     for (int i = 1; i < 4; i++)
                     {
@@ -743,6 +845,7 @@ namespace FuzzPhyte.Utility.Editor.Video
         }
         private void DrawCalibrationToolbar()
         {
+            if (settings.Independent) { DrawLensToolbar(); return; }
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             using (new EditorGUI.DisabledScope(Busy))
             {
@@ -763,6 +866,15 @@ namespace FuzzPhyte.Utility.Editor.Video
         {
             if (Busy) return;
             var e = Event.current; int id = GUIUtility.GetControlID(0x46505649, FocusType.Passive, rect);
+            if (settings.Independent) { HandleLensNavigation(rect, e, id); return; }
+            if (Overview && e.type==EventType.MouseDown && e.button==0 && rect.Contains(e.mousePosition))
+            {
+                Rect uv=CalibrationUv(imageZoom,imagePan);
+                Undo.RecordObject(this,"Aim reconstruction camera");
+                settings.rotation=new Vector3((.5f-uv.yMax+(e.mousePosition.y-rect.y)/rect.height*uv.height)*180,
+                    (uv.x+(e.mousePosition.x-rect.x)/rect.width*uv.width-.5f)*360,settings.rotation.z);
+                dirty=true; playing=false; e.Use(); Repaint(); return;
+            }
             if (rect.Contains(e.mousePosition) && e.type == EventType.ScrollWheel)
             {
                 Rect before = CalibrationUv(imageZoom, imagePan);
@@ -807,6 +919,7 @@ namespace FuzzPhyte.Utility.Editor.Video
         }
         private void DrawTimeline()
         {
+            DrawGpsReadout();
             Rect full = GUILayoutUtility.GetRect(100, companionAudio != null ? 126 : 82, GUILayout.ExpandWidth(true)); timelineRect = full;
             double span = Math.Max(.001, viewEnd - viewStart);
             Rect ruler = new Rect(full.x, full.y, full.width, 25), lane = new Rect(full.x, ruler.yMax, full.width, 40);
@@ -900,7 +1013,7 @@ namespace FuzzPhyte.Utility.Editor.Video
             {
                 Rect rect = GUILayoutUtility.GetRect(100, 20, GUILayout.ExpandWidth(true)); EditorGUI.ProgressBar(rect, export.Progress, export.Status);
             }
-            if (calibrationView >= FPVideoCalibrationView.FlowVectors && !settings.opticalFlow)
+            if (!settings.Independent && calibrationView >= FPVideoCalibrationView.FlowVectors && !settings.opticalFlow)
                 EditorGUILayout.HelpBox("Enable Farnebäck correction to inspect flow diagnostics. Warped Difference uses magenta for rejected overlap matches; inspect Flow Confidence alongside it.",MessageType.Info);
             GUILayout.Label(preview == null ? notice : $"Requested {playhead:F3} s • Displayed {preview.PresentedSeconds:F3} s • {preview.BackendStatus} • {(preview.UsesGpu ? "Submit" : "Decode")} {preview.LastDecodeMilliseconds:F1} ms • {preview.Texture?.width} × {preview.Texture?.height} preview • Preview audio muted", EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.HelpBox(error ?? notice, error == null ? MessageType.Info : MessageType.Error);

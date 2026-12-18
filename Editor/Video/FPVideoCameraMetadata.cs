@@ -10,6 +10,7 @@ namespace FuzzPhyte.Utility.Editor.Video
     {
         internal string Camera, Gamma, OffsetV6, OriginalOffsetV6;
         internal ulong FirstFrameTimestamp;
+        internal long CaptureUnixMs;
         internal double GyroTimestamp, RollingShutterTime;
         internal bool HasGyroTimestamp, RawGyro, HasImu;
         internal int StreamType;
@@ -56,6 +57,7 @@ namespace FuzzPhyte.Utility.Editor.Video
                 {
                     ulong value = Varint(bytes, ref position);
                     if (tag == 24) result.FirstFrameTimestamp = value;
+                    if (tag == 36 && value >= 946684800000 && value < 4102444800000) result.CaptureUnixMs = (long)value;
                     if (tag == 131) { if (value > int.MaxValue) throw new InvalidDataException("Invalid stream layout."); result.StreamType = (int)value; }
                     if (tag == 29 || tag == 62)
                     {
