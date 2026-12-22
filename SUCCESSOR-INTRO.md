@@ -1,17 +1,17 @@
 # FP_Utility project introduction
 
-**Original purpose.** FP_Utility (FP Utility) is a foundational Unity software library developed by FuzzPhyte to provide reusable base classes, shared data structures, runtime functionality and Editor tools across Unity projects and dependent software packages. [1]
+**Original purpose.** FP_Utility (FP Utility) is FuzzPhyte’s foundational Unity package of reusable base classes, shared data structures, runtime components and Editor tools for Unity projects and other packages. [1][2]
 
-**Scope and datasets.** General-purpose Unity development including ScriptableObjects, data management, events, timing, audio, video, mesh generation, rendering, animation, debugging, asset management, platform integration and Editor automation. Recent developments include native Insta360 INSV processing, IMU alignment and GPS-enabled reconstruction imagery. [1][2]
+**Scope and datasets.** Covers ScriptableObjects, events, timing, audio, animation, meshes, rendering, debugging, platform integration and Editor automation. FP Video Unwrap works with Insta360 INSV footage, IMU and GPS data to export geotagged image sequences and reconstruction sidecars. [1][3]
 
-**Dated demonstration.** On 2026-11-03, Unity 6000.6.7f1 with Direct3D 12 and an RTX 5090 Laptop GPU passed 25 documented FPVideo EditMode tests, demonstrating one specialized area of the broader library. [3]
+**Dated demonstration.** On 2026-11-03, all 25 FPVideo EditMode tests passed in Unity 6000.6.7f1 with Direct3D 12 and an RTX 5090 Laptop GPU. [4]
 
-**Limitations.** Individual tools have different platform, hardware, dependency and Unity version requirements. This utility is designed to run on versions of Unity beyond 6000.7f1. [1][3]
+**Limitations.** The manifest declares Unity 6000.3.5f1 and Unity package dependencies. The video tests cover one subsystem and environment. Absolute heading and FlowState equivalence remain unverified. [2][3][4]
 
-**Documented collaboration.** John B. Shull is the original creator, primary developer and copyright holder of FP_Utility, distributed under the FuzzPhyte name. [4][1]
+**Documented collaboration.** John B. Shull created FP_Utility and holds its copyright. AustinKazooie contributed the Label Display system and sample through PR #2. [1][5]
 
 **Proposed collaboration.** unknown
 
-**Original sources.** [1] README.md, Utility, Software Architecture and Contributors. [2] CHANGELOG.md, Unreleased. [3] Editor/Video/FPVideoFlowValidation.md, Evidence. [4] NOTICE.md, package.json (author) and LICENSE.md §1. Revision 122c3dc.
+**Original sources.** FP_Utility 1.1.2, Git 122c3dc. [1] README.md, Utility, Software Architecture and Contributors. [2] package.json. [3] CHANGELOG.md, 1.1.2 and Unreleased. [4] Editor/Video/FPVideoFlowValidation.md, Evidence. [5] NOTICE.md and LICENSE.md, authorship and dual licensing.
 
-**Reviewed.** 2026-12-19
+**Reviewed.** 2026-12-22
