@@ -13,7 +13,7 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
   m_InvalidKeywords: []
-  m_LightmapFlags: 2
+  m_LightmapFlags: 10
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
@@ -47,14 +47,20 @@ Material:
     m_Ints: []
     m_Floats:
     - _DitherAmount: 1
+    - _DitherArmRatio: 0.35
     - _DitherBias: 0
     - _DitherColorSteps: 8
+    - _DitherFiltering: 1
     - _DitherMaskStrength: 1
+    - _DitherPattern: 0
+    - _DitherRotation: 0
     - _DitherScale: 64
     - _DitherStrength: 0.35
     - _Metallic: 0
     - _QueueControl: 0
     - _QueueOffset: 0
+    - _ScreenSpaceReflections: 1
+    - _ScreenSpaceReflectionsContributeTransparent: 1
     - _Smoothness: 0.35
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
@@ -72,4 +78,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
-  version: 10
+  version: 11
