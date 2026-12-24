@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add Mesh Surface Painter for connected face selection, Scene view highlighting,
+  material assignment and optional planar UVs on a new mesh asset.
+
 - Add independent Camera A, Camera B and synchronized Both previews to FP Video
   Unwrap with lens-relative rotation, horizontal FOV zoom, hemisphere coverage,
   frame and range fitting, paired MP4/EXR exports and per-view GPS poses.

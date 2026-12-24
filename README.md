@@ -478,6 +478,19 @@ The markdown loader accepts this structure (the `Color` section is optional):
 
 The provider credentials remain in local Unity `EditorPrefs`; they are not written into an asset or included in a build. `EditorPrefs` is not encrypted, so use restricted API keys with only the required permissions and appropriate usage quotas.
 
+### Mesh Surface Painter
+
+Use **FuzzPhyte > Utility > Mesh > Mesh Surface Painter** to assign a material to one side of a CAD wall.
+
+1. Select a scene object with a readable static triangle mesh, MeshFilter and MeshRenderer. Open the window or click **Use Selection**.
+2. Choose a material. Leave **Planar UVs** off to preserve existing UVs. Enable it to project UV0 onto the selected surface in world units. For example, set **Units per tile** to 2 for one repeat every two Unity units.
+3. Click **Pick Surface**, then click the wall in the Scene view. Picking considers only the target. Check the cyan highlight and adjust **Angle tolerance** as needed. Press Escape to clear the selection.
+4. Click **Save Mesh As and Apply** and choose a new asset name. Repeat on the reverse side using the newly assigned mesh. Undo restores the previous mesh and material assignments. Saved assets remain on disk.
+
+Smart Fill follows shared edges, including edges with exactly matching positions across vertex seams. It stays in the starting submesh and compares each triangle to the clicked face (5 degrees by default). Gaps and mismatched edge subdivisions can interrupt the fill. Each wall side needs its own triangles. A single double-sided plane has only one surface to assign.
+
+The renderer needs one material slot per submesh. The tool leaves other objects, source assets and colliders unchanged. Planar mapping splits vertices shared with unselected faces and rebuilds tangents when normals are present.
+
 ### Invert Mesh
 
 Invert Mesh is an editor-only authoring tool for creating an inside-out copy of an existing mesh while leaving the source unchanged. It reverses triangle and quad winding, flips vertex normals, corrects tangent handedness, and preserves submeshes, vertex channels, skinning, and blend shapes.
