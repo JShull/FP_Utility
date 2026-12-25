@@ -98,8 +98,9 @@ namespace FuzzPhyte.Utility.Editor.MeshTools
             return hit;
         }
 
-        internal HashSet<int> Select(int seed, float degrees)
+        internal HashSet<int> Select(int seed, float degrees, HashSet<int> blocked = null)
         {
+            if (blocked != null && blocked.Contains(seed)) return new HashSet<int>();
             var result = new HashSet<int> { seed };
             var pending = new Stack<int>();
             pending.Push(seed);
@@ -112,7 +113,7 @@ namespace FuzzPhyte.Utility.Editor.MeshTools
                     foreach (int next in edges[Edge(f, k)])
                     {
                         // Compare to the original face so a fillet cannot walk around a corner.
-                        if (slots[next] == slots[seed] &&
+                        if (slots[next] == slots[seed] && (blocked == null || !blocked.Contains(next)) &&
                             Vector3.Dot(normals[next], normals[seed]) >= threshold - 1e-6f &&
                             result.Add(next)) pending.Push(next);
                     }
@@ -121,40 +122,49 @@ namespace FuzzPhyte.Utility.Editor.MeshTools
             return result;
         }
 
-        internal Mesh Paint(int seed, float degrees, Material paint, List<Material> materials,
+        internal Mesh Paint(IReadOnlyDictionary<int, int> selected, Material paint, List<Material> materials,
             bool planar, float tileSize)
         {
-            var selected = Select(seed, degrees);
+            if (selected.Count == 0) throw new ArgumentException("Select at least one triangle.");
             var output = UnityEngine.Object.Instantiate(source);
             try
             {
                 output.name = source.name;
-                int from = slots[seed];
-                int to = materials[from] == paint ? from : materials.IndexOf(paint);
+                int to = materials.IndexOf(paint);
                 if (to < 0)
                 {
-                    if (selected.Count == source.GetIndexCount(from) / 3)
-                        materials[to = from] = paint;
-                    else
+                    // Reuse a fully painted slot before adding a new material.
+                    var counts = new int[materials.Count];
+                    foreach (int face in selected.Keys) counts[slots[face]]++;
+                    for (int s = 0; s < counts.Length; s++)
+                    {
+                        if (counts[s] == 0 || counts[s] != source.GetIndexCount(s) / 3) continue;
+                        to = s;
+                        break;
+                    }
+                    if (to < 0)
                     {
                         to = materials.Count;
                         materials.Add(paint);
                     }
+                    else materials[to] = paint;
                 }
 
                 int[] triangles = (int[])indices.Clone();
-                if (planar) Project(output, triangles, selected, seed, tileSize);
+                if (planar) Project(output, triangles, selected, tileSize);
                 var groups = new List<int>[materials.Count];
                 for (int s = 0; s < groups.Length; s++) groups[s] = new List<int>();
                 for (int f = 0; f < slots.Length; f++)
                 {
-                    var group = groups[selected.Contains(f) ? to : slots[f]];
+                    var group = groups[selected.ContainsKey(f) ? to : slots[f]];
                     for (int k = 0; k < 3; k++) group.Add(triangles[3 * f + k]);
                 }
-                if (groups[from].Count == 0)
+                // Keep pre-existing empty slots. Only retire submeshes emptied by this paint.
+                for (int s = source.subMeshCount - 1; s >= 0; s--)
                 {
-                    materials.RemoveAt(from);
-                    UnityEditor.ArrayUtility.RemoveAt(ref groups, from);
+                    if (groups[s].Count != 0 || source.GetIndexCount(s) == 0) continue;
+                    materials.RemoveAt(s);
+                    UnityEditor.ArrayUtility.RemoveAt(ref groups, s);
                 }
                 output.subMeshCount = groups.Length;
                 for (int s = 0; s < groups.Length; s++) output.SetTriangles(groups[s], s);
@@ -169,28 +179,31 @@ namespace FuzzPhyte.Utility.Editor.MeshTools
             }
         }
 
-        private void Project(Mesh mesh, int[] triangles, HashSet<int> selected, int seed, float tile)
+        private void Project(Mesh mesh, int[] triangles, IReadOnlyDictionary<int, int> selected, float tile)
         {
-            var outside = new HashSet<int>();
+            var used = new HashSet<int>();
             for (int i = 0; i < indices.Length; i++)
-                if (!selected.Contains(i / 3)) outside.Add(indices[i]);
+                if (!selected.ContainsKey(i / 3)) used.Add(indices[i]);
 
             var copies = new List<int>();
-            var mapped = new Dictionary<int, int>();
-            foreach (int f in selected)
+            // Shared corners need a separate UV for each projection plane.
+            var mapped = new Dictionary<(int vertex, Vector3 normal), int>();
+            for (int f = 0; f < slots.Length; f++)
             {
+                if (!selected.TryGetValue(f, out int seed)) continue;
                 for (int i = 3 * f; i < 3 * f + 3; i++)
                 {
                     int v = indices[i];
-                    if (!mapped.TryGetValue(v, out int dest))
+                    var key = (v, normals[seed]);
+                    if (!mapped.TryGetValue(key, out int dest))
                     {
                         dest = v;
-                        if (outside.Contains(v))
+                        if (!used.Add(v))
                         {
                             dest = points.Length + copies.Count;
                             copies.Add(v);
                         }
-                        mapped.Add(v, dest);
+                        mapped.Add(key, dest);
                     }
                     triangles[i] = dest;
                 }
@@ -200,9 +213,6 @@ namespace FuzzPhyte.Utility.Editor.MeshTools
             mesh.vertices = Extend(source.vertices, copies);
             if (source.HasVertexAttribute(VertexAttribute.Normal)) mesh.normals = Extend(source.normals, copies);
             if (source.HasVertexAttribute(VertexAttribute.Color)) mesh.colors = Extend(source.colors, copies);
-            Vector3 n = normals[seed];
-            Vector3 u = Vector3.Cross(Mathf.Abs(n.y) > 0.99f ? Vector3.forward : Vector3.up, n).normalized;
-            Vector3 vAxis = Vector3.Cross(n, u);
             for (int channel = 0; channel < 8; channel++)
             {
                 var attribute = (VertexAttribute)((int)VertexAttribute.TexCoord0 + channel);
@@ -215,7 +225,10 @@ namespace FuzzPhyte.Utility.Editor.MeshTools
                 {
                     foreach (var pair in mapped)
                     {
-                        Vector3 p = points[pair.Key] / tile;
+                        Vector3 n = pair.Key.normal;
+                        Vector3 u = Vector3.Cross(Mathf.Abs(n.y) > 0.99f ? Vector3.forward : Vector3.up, n).normalized;
+                        Vector3 vAxis = Vector3.Cross(n, u);
+                        Vector3 p = points[pair.Key.vertex] / tile;
                         Vector4 value = uv[pair.Value];
                         value.x = Vector3.Dot(p, u);
                         value.y = Vector3.Dot(p, vAxis);
