@@ -11,7 +11,8 @@ namespace FuzzPhyte.Utility
     using System;
     using System.Collections.Generic;
     using System.IO;
-    using System.Runtime.Serialization.Formatters.Binary;
+    using System.Runtime.Serialization;
+    using System.Xml;
     using UnityEngine;
     using UnityEngine.Events;
     using Unity.Mathematics;
@@ -908,36 +909,34 @@ namespace FuzzPhyte.Utility
             return transform;
         }
     }
+
+    /// <summary>
+    /// Serializes data contracts as UTF-8 XML. Legacy BinaryFormatter payloads
+    /// require migration before calling Deserialize.
+    /// </summary>
     public static class FP_SerilizeDeserialize
     {
-        // Serialize collection of any type to a byte stream
         public static byte[] Serialize<T>(T obj)
         {
-            using (MemoryStream memStream = new MemoryStream())
-            {
-                BinaryFormatter binSerializer = new BinaryFormatter();
-                binSerializer.Serialize(memStream, obj);
-                return memStream.ToArray();
-            }
+            using var stream = new MemoryStream();
+            new DataContractSerializer(typeof(T)).WriteObject(stream, obj);
+            return stream.ToArray();
         }
-        // DSerialize collection of any type to a byte stream
+
         public static T Deserialize<T>(byte[] serializedObj)
         {
-            T obj = default(T);
-            if (serializedObj == null)
+            if (serializedObj == null || serializedObj.Length == 0)
             {
-                return obj;
+                return default;
             }
-            if (serializedObj.Length == 0)
+
+            using var stream = new MemoryStream(serializedObj, writable: false);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
             {
-                return obj;
-            }
-            using (MemoryStream memStream = new MemoryStream(serializedObj))
-            {
-                BinaryFormatter binSerializer = new BinaryFormatter();
-                obj = (T)binSerializer.Deserialize(memStream);
-            }
-            return obj;
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null
+            });
+            return (T)new DataContractSerializer(typeof(T)).ReadObject(reader);
         }
     }
     ///<summary>

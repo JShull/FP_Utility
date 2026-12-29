@@ -41,6 +41,24 @@ namespace FuzzPhyte.Utility
     [DisallowMultipleComponent]
     public class FP_ArticulationGrabMotion : FP_MotionBase
     {
+        // Unity does not expose JointDrive fields through SerializedObject.
+        [Serializable]
+        private struct DriveSettings
+        {
+            public float positionSpring;
+            public float positionDamper;
+            public float maximumForce;
+            public bool useAcceleration;
+
+            public JointDrive ToJointDrive() => new JointDrive
+            {
+                positionSpring = this.positionSpring,
+                positionDamper = this.positionDamper,
+                maximumForce = this.maximumForce,
+                useAcceleration = this.useAcceleration
+            };
+        }
+
         [Header("Articulation Grab References")]
         [SerializeField]
         [Tooltip("Articulation link that owns the physical grab point.")]
@@ -79,9 +97,10 @@ namespace FuzzPhyte.Utility
         private FPArticulationGrabConstraintMode constraintMode =
             FPArticulationGrabConstraintMode.Locked;
 
+        // Recommended linear settings: spring 1200, damper 120, maximum force 1000, acceleration off.
         [SerializeField]
         [Tooltip("Used on all three linear axes when Constraint Mode is Compliant.")]
-        private JointDrive linearDrive = new JointDrive
+        private DriveSettings linearDrive = new DriveSettings
         {
             positionSpring = 1200f,
             positionDamper = 120f,
@@ -89,9 +108,10 @@ namespace FuzzPhyte.Utility
             useAcceleration = false
         };
 
+        // Recommended angular settings: spring 800, damper 80, maximum force 500, acceleration off.
         [SerializeField]
         [Tooltip("Used as the Slerp drive when Constraint Mode is Compliant and rotation tracking is enabled.")]
-        private JointDrive angularDrive = new JointDrive
+        private DriveSettings angularDrive = new DriveSettings
         {
             positionSpring = 800f,
             positionDamper = 80f,
@@ -617,6 +637,8 @@ namespace FuzzPhyte.Utility
             Vector3 targetRootPosition = followTarget.position - rotatedGrabOffset;
 
             rootBody.TeleportRoot(targetRootPosition, targetRootRotation);
+            // The anchor and joint read child transforms before the next physics update.
+            rootBody.transform.SetPositionAndRotation(targetRootPosition, targetRootRotation);
         }
 
         private void CaptureFollowOffsetFromAnchor()
@@ -683,9 +705,10 @@ namespace FuzzPhyte.Utility
             joint.xMotion = ConfigurableJointMotion.Free;
             joint.yMotion = ConfigurableJointMotion.Free;
             joint.zMotion = ConfigurableJointMotion.Free;
-            joint.xDrive = linearDrive;
-            joint.yDrive = linearDrive;
-            joint.zDrive = linearDrive;
+            JointDrive linear = linearDrive.ToJointDrive();
+            joint.xDrive = linear;
+            joint.yDrive = linear;
+            joint.zDrive = linear;
             joint.targetPosition = Vector3.zero;
 
             joint.angularXMotion = ConfigurableJointMotion.Free;
@@ -695,7 +718,7 @@ namespace FuzzPhyte.Utility
             if (trackRotation)
             {
                 joint.rotationDriveMode = RotationDriveMode.Slerp;
-                joint.slerpDrive = angularDrive;
+                joint.slerpDrive = angularDrive.ToJointDrive();
                 joint.targetRotation = Quaternion.identity;
             }
         }

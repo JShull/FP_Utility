@@ -68,6 +68,39 @@ namespace FuzzPhyte.Utility.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompliantGrabUsesSerializedDriveSettings()
+        {
+            var body = new GameObject("Articulation");
+            var hand = new GameObject("Hand");
+            var root = new GameObject("Grab Driver");
+            try
+            {
+                var driver = root.AddComponent<FP_ArticulationGrabMotion>();
+                driver.Configure(body.AddComponent<ArticulationBody>(), body.transform);
+                driver.SetConstraintMode(FPArticulationGrabConstraintMode.Compliant);
+                JsonUtility.FromJsonOverwrite(
+                    "{\"linearDrive\":{\"positionSpring\":345,\"positionDamper\":20}," +
+                    "\"angularDrive\":{\"maximumForce\":456,\"useAcceleration\":true}}", driver);
+
+                Assert.That(driver.TryBeginGrab(hand.transform), Is.True);
+                var joint = driver.ActiveJoint;
+                Assert.That(joint.xDrive.positionSpring, Is.EqualTo(345f));
+                Assert.That(joint.yDrive.positionDamper, Is.EqualTo(20f));
+                Assert.That(joint.zDrive.positionSpring, Is.EqualTo(345f));
+                Assert.That(joint.slerpDrive.maximumForce, Is.EqualTo(456f));
+                Assert.That(joint.slerpDrive.useAcceleration, Is.True);
+                driver.ReleaseGrab();
+            }
+            finally
+            {
+                Object.Destroy(root);
+                Object.Destroy(hand);
+                Object.Destroy(body);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator FollowTargetMovement_MovesTheKinematicAnchor()
         {
             GameObject articulationObject = new GameObject("Articulation");

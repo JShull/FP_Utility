@@ -15,14 +15,18 @@ MonoBehaviour:
   icon: {fileID: 2800000, guid: b521bf5d6ffa177458e7c14188bbf89d, type: 3}
   title: FuzzPhyte Utility
   subtitle: 'Utility Package Documentation '
-  version: 1.1.0
+  version: 1.2.0
   overview: "FP_Utility is designed and built to be a simple set of base classes to be used in almost all future FuzzPhyte packages. \nThere is an element of Scriptable Object and an element of just simple input/output functions as well as some core scripts timed to timers etc. \nThere are a lot of static functions to help with file management and Unity Editor management. Please read the full readme located on the GitHub if you want more details. This readme file is designed to get you into the menu system quickly and understanding at a high level what are the core tools that this package manages."
   overviewLinks:
   - label: GitHub Readme
-    url: https://github.com/JShull/FP_Utility/blob/1.1.0/README.md
+    url: https://github.com/JShull/FP_Utility/blob/main/README.md
   - label: Changelog
-    url: https://github.com/JShull/FP_Utility/blob/1.1.0/CHANGELOG.md
+    url: https://github.com/JShull/FP_Utility/blob/main/CHANGELOG.md
   sections:
+  - heading: Version 1.2.0
+    showSeparatorBefore: 0
+    body: 'Requires Unity 6000.7.0f1 or later. Migrate legacy BinaryFormatter saves before upgrading. The package now uses typed XML. Compliant grabs expose editable drive settings. Enable FP_VERBOSE_DIAGNOSTICS to trace timer completion.'
+    links: []
   - heading: Version 1.1.0
     showSeparatorBefore: 0
     body: 'Includes the latest 1.0.5 work (Asset Tracer with cyan owner details and local ElevenLabs save hardening) plus FP Header icon overrides and the Alt-click palette. Classic Hierarchy remains supported; New Hierarchy integration is enabled only on Unity 6000.6 and newer. The package minimum remains Unity 6000.3.5f1.
@@ -51,7 +55,7 @@ MonoBehaviour:
       [FuzzPhyte/Header/Header Options](menu:FuzzPhyte/Header/Header Options) .'
     links:
     - label: Hierarchy Icon Override Documentation
-      url: https://github.com/JShull/FP_Utility/blob/1.1.0/README.md#hierarchy-icon-overrides
+      url: https://github.com/JShull/FP_Utility/blob/main/README.md#hierarchy-icon-overrides
     - label: Unity 6.5 New Hierarchy Window
       url: https://docs.unity3d.com/6000.5/Documentation/Manual/new-hierarchy.html
     - label: Unity 6.6 BindViewItem API

@@ -2,7 +2,19 @@
 
 ## Utility
 
-Version: **1.1.2**
+Version: **1.2.0**
+
+FP Utility 1.2.0 requires **Unity 6000.7.0f1 or later**. Projects
+on earlier Editors should pin their last compatible revision before updating.
+
+### Saving data
+
+`FP_SerilizeDeserialize.Serialize<T>` now writes UTF-8 XML using
+`DataContractSerializer`. Use the same concrete contract with
+`Deserialize<T>`. Null or empty input still returns `default(T)`.
+Legacy BinaryFormatter bytes are incompatible. Keep a backup and migrate
+existing saves separately before switching formats. Test any custom data
+contracts on your target player, especially when using managed stripping.
 
 ### Android App Launcher Sample
 
@@ -146,7 +158,17 @@ to tune position/rotation spring, damping, and maximum force for a safer physica
 VR grip. Do not place a `Rigidbody` or a transform-following grab component on
 the visual handle.
 
+In **Compliant** mode, edit **Linear Drive** for all three translation axes
+and **Angular Drive** for Slerp when tracking rotation. Recommended starting
+values for spring, damper and maximum force are 1200, 120 and 1000 for linear
+motion and 800, 80 and 500 for rotation. Both default to acceleration off.
+
 ## Runtime Debug Tools
+
+Add `FP_VERBOSE_DIAGNOSTICS` to **Player Settings > Scripting Define Symbols**
+for the active build profile to log completed timers, graph data replacement,
+dialogue events and analytics initialization in the corresponding FP packages.
+Remove the symbol to omit these traces. Warning and error paths remain active.
 
 ### Runtime Debug Draw
 

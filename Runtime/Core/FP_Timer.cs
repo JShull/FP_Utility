@@ -59,7 +59,9 @@ namespace FuzzPhyte.Utility
                 {
                     continue;
                 }
-                Debug.LogWarning($"Timer Finished with Action: {timerData.onFinish.Method.Name}");
+#if FP_VERBOSE_DIAGNOSTICS
+                Debug.Log($"[FP_Timer] Timer finished for {timerData.onFinish.Method.Name}.", this);
+#endif
                 timerData.onFinish();
             }
         }

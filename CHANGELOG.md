@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
+- Require Unity 6000.7.0f1 and align Shader Graph, Timeline and Entities with
+  the 6.7 project. Use the FPDebugHelp assembly lookup pattern in SVG and mesh tests.
+- Replace BinaryFormatter with typed XML in `FP_SerilizeDeserialize`. The byte
+  format has changed. Migrate existing binary data before upgrading.
+- Expose persistent linear and angular drive settings for compliant grabs.
+- Apply the startup snap to the grip hierarchy before computing the joint anchors.
+- Log normal timer completion only when `FP_VERBOSE_DIAGNOSTICS` is defined.
+
 - Add Mesh Surface Painter with target locking, Smart Fill and Triangle brushes,
   selection and masking strokes, active tool icons and stroke undo. Apply one
   material across selected surfaces with optional planar UVs on a new mesh asset.

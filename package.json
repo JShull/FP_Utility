@@ -1,24 +1,24 @@
 {
     "name": "com.fuzzphyte.utility",
-    "version": "1.1.2",
+    "version": "1.2.0",
     "displayName": "FP Utility",
     "description": "FP Utility is a collection of useful utilities for Unity that are generally base classes for other repositories to inherit/utilize.",
-    "unity": "6000.3",
-    "unityRelease": "5f1",
-    "documentationUrl": "https://github.com/jshull/FP_Utility/main/1.1.0/README.md",
-    "changelogUrl": "https://github.com/JShull/FP_Utility/main/1.1.0/CHANGELOG.md",
-    "licensesUrl": "https://github.com/jshull/FP_Utility/main/LICENSE.md",
+    "unity": "6000.7",
+    "unityRelease": "0f1",
+    "documentationUrl": "https://github.com/JShull/FP_Utility/blob/main/README.md",
+    "changelogUrl": "https://github.com/JShull/FP_Utility/blob/main/CHANGELOG.md",
+    "licensesUrl": "https://github.com/JShull/FP_Utility/blob/main/LICENSE.md",
     "repository": {
       "type": "git",
       "url": "https://github.com/jshull/FP_Utility.git"
     },
     "dependencies": {
       "com.unity.mathematics": "1.4.0",
-      "com.unity.shadergraph":"17.6.0",
+      "com.unity.shadergraph":"17.7.0",
       "com.unity.splines":"2.9.2",
-      "com.unity.timeline":"6.6.0",
-      "com.unity.entities":"6.6.0",
-      "com.unity.entities.graphics":"6.6.0"
+      "com.unity.timeline":"6.7.0",
+      "com.unity.entities":"6.7.0",
+      "com.unity.entities.graphics":"6.7.0"
     },
     "samples": [
         {

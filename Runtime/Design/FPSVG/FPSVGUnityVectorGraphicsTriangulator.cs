@@ -165,10 +165,14 @@ namespace FuzzPhyte.Utility
 
         private static Type FindType(string fullName)
         {
-            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length; i++)
+#if UNITY_6000_5_OR_NEWER
+            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+#else
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+#endif
+            foreach (var assembly in assemblies)
             {
-                Type type = assemblies[i].GetType(fullName, false);
+                Type type = assembly.GetType(fullName, false);
                 if (type != null)
                 {
                     return type;

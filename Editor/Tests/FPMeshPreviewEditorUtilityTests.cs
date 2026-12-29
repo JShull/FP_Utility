@@ -17,7 +17,12 @@ namespace FuzzPhyte.Utility.Editor.Tests
         public void PainterFlushPreservesDenseSelectionAndDoesNotResaveWithoutChanges()
         {
             System.Type painterType = null, authorType = null;
-            foreach (var assembly in System.AppDomain.CurrentDomain.GetAssemblies())
+#if UNITY_6000_5_OR_NEWER
+            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+#else
+            var assemblies = System.AppDomain.CurrentDomain.GetAssemblies();
+#endif
+            foreach (var assembly in assemblies)
             {
                 painterType ??= assembly.GetType("FuzzPhyte.Utility.Editor.MeshTools.FPMeshVertexPainterWindow");
                 authorType ??= assembly.GetType("FuzzPhyte.Utility.MeshTools.FPMeshVertexPaintAuthoring");
