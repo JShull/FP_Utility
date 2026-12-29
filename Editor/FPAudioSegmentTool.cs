@@ -19,7 +19,7 @@ namespace FuzzPhyte.Utility.Editor
     {
         #region additional classes/structs
         [Serializable]
-        private enum EditAction {NA=0, Mute=1, Cut=2 }
+        internal enum EditAction {NA=0, Mute=1, Cut=2 }
         private class WaveformCache
         {
             public int width;
@@ -27,7 +27,7 @@ namespace FuzzPhyte.Utility.Editor
             public float[] max;
         }
         [Serializable]
-        private class EditRegion
+        internal class EditRegion
         {
             public float start;
             public float end;
@@ -821,7 +821,7 @@ namespace FuzzPhyte.Utility.Editor
         /// - Cuts are applied first *inside the in/out window* with crossfades at seams.
         /// - Mutes are then applied on the post-cut timeline with short edge fades.
         /// </summary>
-        private AudioClip BuildProcessedSegmentClip(AudioClip clip,float inSec,float outSec,List<EditRegion> allRegions,int fadeMs)
+        internal static AudioClip BuildProcessedSegmentClip(AudioClip clip,float inSec,float outSec,List<EditRegion> allRegions,int fadeMs)
         {
             if (clip == null) return null;
 
@@ -840,13 +840,17 @@ namespace FuzzPhyte.Utility.Editor
 
             // Pull selection into a temp buffer (source of truth for edits)
             float[] src = new float[clip.samples * ch];
-            clip.GetData(src, 0);
+            if (!clip.GetData(src, 0))
+            {
+                Debug.LogError($"Cannot read samples from {clip.name}.");
+                return null;
+            }
 
             float[] seg = new float[selLenSamp * ch];
             Array.Copy(src, selStartSamp * ch, seg, 0, seg.Length);
 
             // Helpers to convert between seconds (global) and selection-local samples
-            int SecToSelSamp(float sec) => Mathf.RoundToInt(Mathf.Clamp(sec - inClamped, 0f, outClamped - inClamped) * hz);
+            int SecToSelSamp(float sec) => Mathf.Clamp(Mathf.RoundToInt(sec * hz) - selStartSamp, 0, selLenSamp);
 
             // 2) Partition regions by action and intersect with the selection
             var cutRegs = new List<(int s, int t)>();               // selection-local sample spans
@@ -898,6 +902,7 @@ namespace FuzzPhyte.Utility.Editor
             int dstLenSamp = 0;
             foreach (var k in keep) dstLenSamp += (k.t - k.s);
 
+            if (dstLenSamp == 0) return null;
             float[] dst = new float[dstLenSamp * ch];
 
             // 4) Copy keep segments with crossfades at seams (to smooth the CUT joins)
@@ -938,8 +943,8 @@ namespace FuzzPhyte.Utility.Editor
                         }
                     }
 
-                    // We “used” f samples of the next head; advance write by segLen - f
-                    write += segLen - f;
+                    // The next head is consumed below. Keep the blended tail we just wrote.
+                    write += segLen;
 
                     // Shift the next keep's start forward by f so its head won't be copied again
                     keep[i + 1] = (keep[i + 1].s + f, keep[i + 1].t);
@@ -950,6 +955,9 @@ namespace FuzzPhyte.Utility.Editor
                 }
             }
 
+            // Each overlap shortens the output once. Do not export padding after the last frame.
+            dstLenSamp = write;
+            Array.Resize(ref dst, write * ch);
             // 5) Apply MUTE regions *on the post-cut timeline*.
             // We need to map each mute-reg (selection-local samples) into the compressed dst timeline.
             // Build a mapping: for a given selection sample X, what's its position in dst?

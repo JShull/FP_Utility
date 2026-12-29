@@ -34,8 +34,17 @@ $descriptor = Get-Content -Raw -LiteralPath (Join-Path $projectFullPath 'Library
 if ([IO.Path]::GetFullPath($descriptor.projectPath).TrimEnd([char[]]'\/') -ne $projectFullPath -or $descriptor.port -ne $instance[0].port -or $descriptor.pid -ne $instance[0].pid) { throw 'Editor descriptor does not match CLI discovery.' }
 $body = @{ command = 'eval'; parameters = @{ code = $code; timeout = 30000 }; timeout = 35000 } | ConvertTo-Json -Depth 5
 $response = Invoke-RestMethod -Uri "http://127.0.0.1:$($descriptor.port)/api/exec" -Method Post -Headers @{ Authorization = "Bearer $($descriptor.evalToken)" } -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 45
-if (!$response.success -or !$response.result.success) { $response | ConvertTo-Json -Depth 8; throw 'Pipeline command failed. Inspect status before resuming.' }
-$response.result.result
+# Some Pipeline versions return the eval string directly, others wrap it in a second envelope.
+# A successful Start can already be spending credits. Never retry a transport failure here.
+$failure = 'Pipeline command failed or returned an unrecognized result. Inspect status before resuming.'
+if ($response.success -isnot [bool] -or !$response.success) { throw $failure }
+$result = $response.result
+if ($result -isnot [string]) {
+    if ($result.success -isnot [bool] -or !$result.success) { throw $failure }
+    $result = $result.result
+}
+if ($result -isnot [string] -or [string]::IsNullOrWhiteSpace($result)) { throw $failure }
+$result
 if ($Command -in @('execute', 'resume')) {
     Write-Output "Completion report: $outputFullPath (empty while running; JSON manifest or error when complete)."
 }

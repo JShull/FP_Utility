@@ -1579,6 +1579,50 @@ completed-video detection. It intentionally does not search for or decode an
 arbitrary video file; real codec and render-output verification remains a scene
 test with known media.
 
+### Segment and Combine from the connected Editor
+
+With the project open in Edit Mode, run these commands from the package root using PowerShell and Unity CLI. Use an existing, readable **Decompress On Load** audio asset. The commands leave its importer and the two Editor windows alone.
+
+```powershell
+$project = 'C:\Projects\MyUnityProject'
+& './Tools~/audio-edit.ps1' preview -ProjectPath $project -InputPath ./edit.json
+& './Tools~/audio-edit.ps1' export -ProjectPath $project -InputPath ./edit.json
+```
+
+Preview renders in memory and reports frames, channels, frequency, seconds and peak without playing or writing audio. Export uses the same settings and creates a **new** 16-bit PCM WAV under an existing Assets folder. It refuses existing files and imports the result. Each request has one output. Keep source recordings separate and check timing again after cuts.
+
+For Segment, use one track. Times in seconds refer to the original clip. An omitted or zero `outTime` uses the end of the clip. Mutes keep duration. Cuts remove time and an optional seam crossfade shortens each join by its overlap. Use zero or omit `fadeMs` for exact cuts.
+
+```json
+{
+  "operation": "segment",
+  "tracks": [{"assetPath": "Assets/Line.wav", "inTime": 0.1, "outTime": 2.8}],
+  "regions": [
+    {"action": "mute", "start": 0.2, "end": 0.3},
+    {"action": "cut", "start": 1.2, "end": 1.4}
+  ],
+  "fadeMs": 5,
+  "outputAssetPath": "Assets/LineEdited.wav"
+}
+```
+
+For Combine, `start` places the selected audio's first frame on the output timeline. Each track accepts source `inTime` and `outTime`, gain in dB, and linear fade durations in seconds. Gaps produce silence. Overlaps mix. The first clip supplies the default rate and channel count. Choose mono or stereo at 8000–192000 Hz. An over-range mix is scaled to fit by default. Set `hardClip` to true to clamp instead.
+
+```json
+{
+  "operation": "combine",
+  "tracks": [
+    {"assetPath": "Assets/LineEdited.wav", "start": 0, "gainDb": -3, "fadeOut": 0.05},
+    {"assetPath": "Assets/Reply.wav", "start": 3.0, "fadeIn": 0.02}
+  ],
+  "frequency": 48000,
+  "channels": 1,
+  "outputAssetPath": "Assets/Dialogue.wav"
+}
+```
+
+The Editor entry points are `FuzzPhyte.Utility.Editor.FPAudioEditCli.Preview(json)` and `Export(json)`. For C# callers, `Render(Request)` returns a temporary AudioClip. Destroy it when finished. Use short clips since the tools hold samples in memory. No service key or network request is needed for local audio editing.
+
 ### FP Audio Segment Tool
 
 FP Audio Segment Tool is an editor-only AudioClip trimming and cleanup helper. It lets you preview a source clip waveform, choose an in/out segment, add independent mute or cut regions, and export the processed result as a WAV asset.

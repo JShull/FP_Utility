@@ -19,7 +19,7 @@ namespace FuzzPhyte.Utility.Editor
     public class FPAudioCombineTool : EditorWindow
     {
         [Serializable]
-        private class CombineEntry
+        internal class CombineEntry
         {
             public AudioClip clip;
             public float inTime;
@@ -50,7 +50,7 @@ namespace FuzzPhyte.Utility.Editor
             public float TimelineEnd => SegmentTimelineEnd;
         }
 
-        private class WaveformCache
+        internal class WaveformCache
         {
             public int width;
             public float[] min;
@@ -2355,14 +2355,19 @@ namespace FuzzPhyte.Utility.Editor
 
         private AudioClip BuildCombinedClip(string clipName)
         {
-            float totalLength = CalculateMixTimelineLength();
+            return RenderMix(clipName, entries, GetExportStartTime(), CalculateMixTimelineLength(),
+                outputFrequency, outputChannels, normalizeIfClipping, false);
+        }
+
+        internal static AudioClip RenderMix(string clipName, List<CombineEntry> entries, float exportStart,
+            float totalLength, int outputFrequency, int outputChannels, bool normalizeIfClipping, bool requireAll)
+        {
             if (totalLength <= 0f)
             {
                 Debug.LogWarning("No unmuted audio segments to combine.");
                 return null;
             }
 
-            float exportStart = GetExportStartTime();
             int hz = Mathf.Max(8000, outputFrequency);
             int ch = Mathf.Clamp(outputChannels, 1, 2);
             int totalFrames = Mathf.Max(1, Mathf.CeilToInt(totalLength * hz));
@@ -2376,7 +2381,7 @@ namespace FuzzPhyte.Utility.Editor
                     continue;
                 }
 
-                MixEntryIntoBuffer(entry, dst, totalFrames, hz, ch, exportStart);
+                MixEntryIntoBuffer(entry, dst, totalFrames, hz, ch, exportStart, requireAll);
             }
 
             float peak = 0f;
@@ -2411,7 +2416,7 @@ namespace FuzzPhyte.Utility.Editor
             return outClip;
         }
 
-        private void MixEntryIntoBuffer(CombineEntry entry, float[] dst, int totalFrames, int hz, int ch, float exportStartTime)
+        private static void MixEntryIntoBuffer(CombineEntry entry, float[] dst, int totalFrames, int hz, int ch, float exportStartTime, bool requireAll)
         {
             AudioClip clip = entry.clip;
             int srcCh = clip.channels;
@@ -2419,6 +2424,7 @@ namespace FuzzPhyte.Utility.Editor
             float[] src = new float[srcFrames * srcCh];
             if (!clip.GetData(src, 0))
             {
+                if (requireAll) throw new InvalidOperationException($"Cannot read samples from {clip.name}.");
                 Debug.LogWarning($"FP Audio Combine Tool skipped '{clip.name}' because Unity could not read its sample data. Reimport the clip as decompressed PCM data before combining it.");
                 return;
             }

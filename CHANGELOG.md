@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
+- Add Editor CLI preview and WAV export for the Segment and Combine tools, with trim, mute, cut, placement, gain, fades and clipping control.
+- Fix the processed Segment export counting crossfade overlap twice and leaving trailing silence.
+- Support both direct and nested Unity Pipeline responses in the ElevenLabs PowerShell wrapper. Preserve the existing approval and resume checks.
+
 ## [1.2.1] - 2026-12-28
 
 ### Fixed
