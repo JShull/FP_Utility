@@ -58,27 +58,26 @@ half3 FP_DitherDirectLight(BRDFData brdf, Light light, InputData input, FP_Light
     return response * light.color * (light.distanceAttenuation * shadow);
 }
 
-half4 FP_StyledLighting(InputData inputData, SurfaceData surfaceData, FP_LightingPattern pattern)
+URP_LIGHT_ACCUM4 FP_StyledLighting(InputData inputData, SurfaceData surfaceData, FP_LightingPattern pattern,
+    bool specularSetup, bool highlights, bool premultiply, bool receiveShadows, bool transparent, bool reflections)
 {
-    BRDFData brdf;
-    InitializeBRDFData(surfaceData, brdf);
+    BRDFData brdf = InitializeBRDFData(surfaceData, specularSetup, premultiply);
 #if defined(DEBUG_DISPLAY)
-    half4 debugColor;
-    if (CanDebugOverrideOutputColor(inputData, surfaceData, brdf, debugColor)) return debugColor;
+    float4 debugColor;
+    if (CanDebugOverrideOutputColor(inputData, surfaceData, brdf, debugColor))
+        return CompensateDebugColorForPreExposure(debugColor);
 #endif
-    BRDFData coat = (BRDFData)0;
     half4 shadowMask = CalculateShadowMask(inputData);
-    AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData, surfaceData);
+    AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData, surfaceData, transparent);
     uint layers = GetMeshRenderingLayer();
-    Light main = GetMainLight(inputData, shadowMask, ao);
+    Light main = GetMainLight(inputData, shadowMask, ao, receiveShadows, transparent);
     MixRealtimeAndBakedGI(main, inputData.normalWS, inputData.bakedGI);
     LightingData lighting = CreateLightingData(inputData, surfaceData);
-    lighting.giColor = GlobalIllumination(brdf, coat, 0, inputData.bakedGI,
+    lighting.giColor = GlobalIllumination(brdf, CreateEmptyBRDFData(), 0, inputData.bakedGI,
         ao.indirectAmbientOcclusion, inputData.positionWS, inputData.normalWS,
-        inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
-#ifdef _LIGHT_LAYERS
-    if (IsMatchingLightLayer(main.layerMask, layers))
-#endif
+        inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV, false, reflections);
+    if (!highlights) brdf.specular = 0;
+    if (IsMatchingLightLayer(main, layers))
     {
         lighting.mainLightColor = FP_DitherDirectLight(brdf, main, inputData, pattern);
     }
@@ -89,20 +88,16 @@ half4 FP_StyledLighting(InputData inputData, SurfaceData surfaceData, FP_Lightin
     [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
     {
         CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
-        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, ao);
-#ifdef _LIGHT_LAYERS
-        if (IsMatchingLightLayer(light.layerMask, layers))
-#endif
+        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, ao, receiveShadows, transparent);
+        if (IsMatchingLightLayer(light, layers))
         {
             lighting.additionalLightsColor += FP_DitherDirectLight(brdf, light, inputData, pattern);
         }
     }
 #endif
     LIGHT_LOOP_BEGIN(pixelLightCount)
-        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, ao);
-#ifdef _LIGHT_LAYERS
-        if (IsMatchingLightLayer(light.layerMask, layers))
-#endif
+        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, ao, receiveShadows, transparent);
+        if (IsMatchingLightLayer(light, layers))
         {
             lighting.additionalLightsColor += FP_DitherDirectLight(brdf, light, inputData, pattern);
         }
@@ -115,7 +110,9 @@ half4 FP_StyledLighting(InputData inputData, SurfaceData surfaceData, FP_Lightin
     return min(CalculateFinalColor(lighting, surfaceData.alpha), HALF_MAX);
 }
 
-half4 FP_DitherFragmentPBR(InputData inputData, SurfaceData surfaceData, float2 uv)
+URP_LIGHT_ACCUM4 FP_DitherFragmentPBR(InputData inputData, SurfaceData surfaceData, float2 uv,
+    bool specularSetup, bool highlights, bool premultiply, bool clearCoat,
+    bool receiveShadows, bool transparent, bool reflections)
 {
     bool styleLighting = (_LightingDitherStrength > 0 || _ShadowDitherStrength > 0) && _DitherMaskStrength > 0;
     bool stampAlbedo = _DitherPattern > 6.5 && _DitherStrength > 0 && _DitherMaskStrength > 0;
@@ -137,11 +134,13 @@ half4 FP_DitherFragmentPBR(InputData inputData, SurfaceData surfaceData, float2 
             _DitherColorSteps, _DitherAmount, _DitherBias, _DitherMaskStrength,
             _DitherPattern, _DitherRotation, _DitherArmRatio, _DitherFiltering, albedo, unused);
     surfaceData.albedo = albedo;
-    half4 result = 0;
+    URP_LIGHT_ACCUM4 result = 0;
     if (!styleLighting)
-        result = UniversalFragmentPBR(inputData, surfaceData);
+        result = UniversalFragmentPBR(inputData, surfaceData, specularSetup, highlights, premultiply,
+            clearCoat, receiveShadows, transparent, reflections);
     else
-        result = FP_StyledLighting(inputData, surfaceData, pattern);
+        result = FP_StyledLighting(inputData, surfaceData, pattern, specularSetup, highlights, premultiply,
+            receiveShadows, transparent, reflections);
     return result;
 }
 #endif

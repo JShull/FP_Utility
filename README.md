@@ -2,9 +2,9 @@
 
 ## Utility
 
-Version: **1.2.0**
+Version: **1.2.1**
 
-FP Utility 1.2.0 requires **Unity 6000.7.0f1 or later**. Projects
+FP Utility 1.2.1 requires **Unity 6000.7.0f1 or later**. Projects
 on earlier Editors should pin their last compatible revision before updating.
 
 ### Saving data

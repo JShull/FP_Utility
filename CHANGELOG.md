@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-28
+
+### Fixed
+
+- Update `FP_DitherLightingLit` for URP 17.7. The shader forwards the current
+  lighting arguments, owns its texture samplers and uses the new motion-vector pass.
+- Add Direct3D and Android Vulkan compilation checks for all six passes, including
+  stereo forward lighting and alpha-tested motion vectors.
+
 ## [1.2.0] - 2026-12-28
 
 - Require Unity 6000.7.0f1 and align Shader Graph, Timeline and Entities with

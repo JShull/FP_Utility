@@ -5,6 +5,7 @@ namespace FuzzPhyte.Utility.Editor.Tests
     using System.Linq;
     using NUnit.Framework;
     using UnityEditor;
+    using UnityEditor.Rendering;
     using UnityEngine;
     using UnityEngine.Rendering;
     using UnityEngine.Rendering.Universal;
@@ -13,6 +14,44 @@ namespace FuzzPhyte.Utility.Editor.Tests
     public class FPDitherLightingTests
     {
         private const string ShaderName = "FuzzPhyte/Dither/FP_DitherLightingLit";
+
+        private static void AssertCleanShader(Shader shader)
+        {
+            var messages = ShaderUtil.GetShaderMessages(shader);
+            Assert.That(messages, Is.Empty, string.Join("\n",
+                messages.Select(m => $"{m.file}({m.line}) {m.message}")));
+        }
+
+        [TestCase("ForwardLit", "_MAIN_LIGHT_SHADOWS_CASCADE _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _LIGHT_LAYERS _CLUSTER_LIGHT_LOOP")]
+        [TestCase("ForwardLit", "_ALPHATEST_ON _MAIN_LIGHT_SHADOWS_SCREEN _SCREEN_SPACE_OCCLUSION DEBUG_DISPLAY")]
+        [TestCase("ShadowCaster", "_ALPHATEST_ON _CASTING_PUNCTUAL_LIGHT_SHADOW")]
+        [TestCase("DepthOnly", "_ALPHATEST_ON")]
+        [TestCase("DepthNormals", "_ALPHATEST_ON _WRITE_SMOOTHNESS _WRITE_RENDERING_LAYERS")]
+        [TestCase("Meta", "_ALPHATEST_ON EDITOR_VISUALIZATION")]
+        [TestCase("MotionVectors", "_ALPHATEST_ON _ADD_PRECOMPUTED_VELOCITY")]
+        public void UrpVariantsCompileWithoutDiagnostics(string name, string keywords)
+        {
+            var shader = Shader.Find(ShaderName);
+            Assert.That(shader, Is.Not.Null);
+            var sub = ShaderUtil.GetShaderData(shader).GetSerializedSubshader(0);
+            var pass = Enumerable.Range(0, sub.PassCount).Select(i => sub.GetPass(i))
+                .Single(p => p.Name == name);
+            foreach (var android in new[] { false, true })
+            {
+                var platform = android ? ShaderCompilerPlatform.Vulkan : ShaderCompilerPlatform.D3D;
+                var target = android ? BuildTarget.Android : BuildTarget.StandaloneWindows64;
+                var variant = keywords.Split(' ');
+                if (name == "ForwardLit")
+                    variant = variant.Append(android ? "STEREO_MULTIVIEW_ON" : "STEREO_INSTANCING_ON").ToArray();
+                foreach (var stage in new[] { ShaderType.Vertex, ShaderType.Fragment })
+                {
+                    var info = pass.CompileVariant(stage, variant, platform, target);
+                    var messages = string.Join("\n", info.Messages.Select(m => $"{m.file}({m.line}) {m.message}"));
+                    Assert.That(info.Success && info.Messages.Length == 0, Is.True,
+                        $"{name} {platform} {stage}\n{messages}");
+                }
+            }
+        }
 
         [Test]
         public void LightingMaterialHasOptInControlsAndSharedPassLayout()
@@ -34,7 +73,7 @@ namespace FuzzPhyte.Utility.Editor.Tests
                 }
                 Assert.That(shader.FindPassTagValue(material.FindPass("ForwardLit"), new ShaderTagId("LightMode")).name,
                     Is.EqualTo("UniversalForwardOnly"));
-                Assert.That(ShaderUtil.GetShaderMessages(shader), Is.Empty);
+                AssertCleanShader(shader);
             }
             finally { ShaderUtil.allowAsyncCompilation = async; Object.DestroyImmediate(material); }
         }
@@ -361,7 +400,7 @@ namespace FuzzPhyte.Utility.Editor.Tests
                     RenderPipeline.SubmitRenderRequest(camera, new RenderPipeline.StandardRequest { destination = target });
                     RenderTexture.active = target;
                     readback.ReadPixels(new Rect(0, 0, Size, Size), 0, 0); readback.Apply();
-                    Assert.That(ShaderUtil.GetShaderMessages(Styled.shader), Is.Empty);
+                    AssertCleanShader(Styled.shader);
                     var pixels = readback.GetPixels();
                     Assert.That(pixels.All(c => float.IsFinite(c.r) && float.IsFinite(c.g) && float.IsFinite(c.b)), Is.True);
                     return pixels;

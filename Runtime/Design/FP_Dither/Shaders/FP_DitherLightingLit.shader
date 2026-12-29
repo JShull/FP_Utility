@@ -77,7 +77,8 @@ Shader "FuzzPhyte/Dither/FP_DitherLightingLit"
             #include "Includes/FP_DitherLighting.hlsl"
             // The stock vertex/fragment wrapper owns XR setup, normal mapping,
             // GI inputs and fog. Only its lighting call is replaced locally.
-            #define UniversalFragmentPBR(data, surface) FP_DitherFragmentPBR(data, surface, input.uv)
+            #define UniversalFragmentPBR(data, surface, spec, highlights, premul, coat, shadows, transparent, reflections) \
+                FP_DitherFragmentPBR(data, surface, input.uv, spec, highlights, premul, coat, shadows, transparent, reflections)
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             #undef UniversalFragmentPBR
             ENDHLSL
@@ -167,7 +168,7 @@ Shader "FuzzPhyte/Dither/FP_DitherLightingLit"
             #pragma multi_compile _ LOD_FADE_CROSSFADE
             #pragma shader_feature_local_vertex _ADD_PRECOMPUTED_VELOCITY
             #include "Includes/FP_DitherLightingInput.hlsl"
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ObjectMotionVectors.hlsl"
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ObjectMotionVectors.hlsl"
             ENDHLSL
         }
     }

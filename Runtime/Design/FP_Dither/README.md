@@ -46,7 +46,9 @@ On 2026-09-26, **13/13 `FPDitherLightingTests` cases and 157/157 package Editor 
 
 An orthographic Screen Space Shadows capture in this Editor failed to show the expected shadow on **both** standard and styled receivers; equivalent perspective captures worked. Treat that combination as unresolved, not accepted. Ordinary shadow-map checks use orthographic cameras; the screen-space feature check and saved lighting comparison use perspective. No project/package-cache workaround was applied.
 
-This is a desktop prototype for Unity 6000.6 / URP 17.6. XR stereo/head motion, mobile compilation, GPU cost, production animated characters, baked/mixed-lighting scenes, reflection-probe transitions, rendering-layer/cookie combinations, SSAO, decals and temporal effects still need representative validation. No clear coat, packed metallic/occlusion maps, emission maps, transparent blending, DOTS material overrides or XR space-warp pass is provided. Do not treat this shader as a drop-in replacement for every URP Lit feature.
+FP Utility 1.2.1 targets Unity 6000.7 and URP 17.7. Run the `FPDither` Edit Mode tests after upgrading URP. The lighting tests compile representative vertex and fragment variants of all six passes for Windows Direct3D and Android Vulkan. Forward cases use stereo instancing and multiview respectively. Desktop rendering tests compare the disabled effect with URP Lit and exercise lighting, shadows and cutouts.
+
+On-device stereo, head motion, GPU cost, production animated characters, baked and mixed lighting, reflection-probe transitions, rendering layers, cookies, SSAO, decals and temporal effects still need representative validation. The shader omits clear coat, packed metallic and occlusion maps, emission maps, transparent blending, DOTS material overrides and XR space warp.
 
 ## Assets and setup
 

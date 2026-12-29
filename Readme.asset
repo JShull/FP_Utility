@@ -15,7 +15,7 @@ MonoBehaviour:
   icon: {fileID: 2800000, guid: b521bf5d6ffa177458e7c14188bbf89d, type: 3}
   title: FuzzPhyte Utility
   subtitle: 'Utility Package Documentation '
-  version: 1.2.0
+  version: 1.2.1
   overview: "FP_Utility is designed and built to be a simple set of base classes to be used in almost all future FuzzPhyte packages. \nThere is an element of Scriptable Object and an element of just simple input/output functions as well as some core scripts timed to timers etc. \nThere are a lot of static functions to help with file management and Unity Editor management. Please read the full readme located on the GitHub if you want more details. This readme file is designed to get you into the menu system quickly and understanding at a high level what are the core tools that this package manages."
   overviewLinks:
   - label: GitHub Readme
@@ -23,6 +23,10 @@ MonoBehaviour:
   - label: Changelog
     url: https://github.com/JShull/FP_Utility/blob/main/CHANGELOG.md
   sections:
+  - heading: Version 1.2.1
+    showSeparatorBefore: 0
+    body: 'Fixes FP_DitherLightingLit for URP 17.7. Regression tests compile all six passes for Direct3D and Android Vulkan.'
+    links: []
   - heading: Version 1.2.0
     showSeparatorBefore: 0
     body: 'Requires Unity 6000.7.0f1 or later. Migrate legacy BinaryFormatter saves before upgrading. The package now uses typed XML. Compliant grabs expose editable drive settings. Enable FP_VERBOSE_DIAGNOSTICS to trace timer completion.'
