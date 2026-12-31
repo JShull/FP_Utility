@@ -410,6 +410,38 @@ The measurement shaders use `ZTest Always`, so the points and line remain visibl
 
 ## Internal Utility Tools
 
+### Music Composer and layered playback
+
+Use `FP_MusicManager` and `FP_MusicTrack` for one finished track at a time, random selection, and A/B fades. Existing components and track assets require no migration. Use `FPMusicPlayer` with an `FPMusicComposition` for simultaneous looping instrumental parts. The players own separate sources and can share a scene. Route each player to its intended mixer group and avoid starting both scores for the same musical cue.
+
+Open **FuzzPhyte / Utility / Audio / Music Composer**.
+
+1. In **Suno brief**, describe one original instrumental, its instruments, BPM and meter. Copy the editable prompt into Suno or choose **Prepare job and copy request** and paste into Codex with Suno connected. The local request is under `UserSettings/FPMusic/<job ID>`. Reopen a saved ID to recover the handoff. Review costs in the connected client. The Editor performs no authentication, network requests or billing. Keep the source and split IDs there to avoid duplicate generation.
+2. Use one stem take of the same performance. Export all stems from the same time origin. Keep the master mix out of the stem folder. Use **Import job WAVs**, **Import WAV folder** or drag project clips onto **Stems & loop**. Folder import creates new PCM copies in a selected Assets folder. Editing the sources is unnecessary.
+3. Select **Analyze waveforms**. Each lane shows the first signal above −60 dB. Click a waveform to set a shared start or enter the downbeat in seconds. Set beats per bar and bars. Use the measured tempo. **Fit BPM** fits the remaining duration, with no time stretching. Listen across the seam. Edge fades soften both ends without changing frame count. Use aligned, decompressed mono or stereo clips of equal rate and frame count.
+4. Order and name the layers. **Bake new composition** writes new 16-bit PCM WAVs and an asset with three starter states. Keep the originals for revisions. The first row starts alone, then more layers enter. The mix controls affect audition and saved states. Baking always retains the individual parts. Keep layer order stable after saving states because gains follow layer order.
+5. Use **Layer mixer** to solo, mute or adjust levels. Press **Play current mix** after edits. The offline preview reduces clipping and bypasses runtime mixer processing. Save the desired mix under a new milestone name. In **Milestones**, change levels, set the initial state, pick the transition boundary and fade in beats, or audition a pair. A transition preview covers up to two loops. Save project assets after edits.
+6. **Add player to scene** creates a player with Undo. Assign its **Output** to a music mixer group. A layer's optional Output overrides the player group. Play On Start starts the assigned composition. Each loop layer needs a preloaded clip, including silent layers. Profile memory and voice count on the target device.
+
+```csharp
+// FuzzPhyte.Utility.Audio.FPMusicPlayer player
+player.PlayComposition(score);
+player.SetState("Explore");
+player.BeginDialogue();
+player.SetState("Discovery");
+player.EndDialogue();
+player.DisableLayer("Drums");
+player.SetIntensity(0.6f);
+player.PlayStinger(accent);
+player.QueueNext(nextScore);
+```
+
+The DSP clock schedules synchronized starts and whole-loop section changes. Volume envelopes update each frame on DSP time. A new target replaces the pending target for the affected layer. Use `EnableLayer`, `DisableLayer`, `SetLayerVolume`, `SetIntensity`, `SetState`, `Pause`, `Resume` and `Stop` as needed. The initial pre-roll is 200 ms. Queue sections during playback. A stinger uses the player's output and layer boundary. `OnStateChanged` reports the start of the new mix, before the fade finishes.
+
+Use UnityEvents or Timeline Signal Receivers for the single-argument and parameterless controls. `BeginDialogue` eases toward each layer's Dialogue Level over **Duck Seconds** (0.45 s by default). `BeginListening` suppresses the entire score over **Listening Mute Seconds** (0.08 s). Pair them with `EndDialogue` and `EndListening`. Both return over **Release Seconds** (0.6 s). The two flags are independent and persist across explicit Stop/Play until cleared or disabled. Coordinate multiple speech producers through one owner. No networking or Suno account is required at runtime.
+
+The **FP Music Example** sample contains *Tidal Lanterns*, a four-layer rehearsal scene. **TellVR Music** includes French and Spanish instrumentals, a director prefab, a rehearsal scene and the [TellVR agent handoff](Samples~/TellVRMusic/TellVR-Music-Handoff.md).
+
 ### ElevenLabs Text to Speech
 
 ElevenLabs Text to Speech is an editor-only translation and audio generation window. It treats every job as one shared request list, whether that list contains one item or fifty. It loads the voices available to an ElevenLabs account, uses the OpenAI Responses API to translate between English, Spanish, and French, and saves the original and translated speech as Unity AudioClip assets. It uses Unity's built-in HTTP APIs and does not require either provider's SDK.

@@ -1,0 +1,161 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c12d604945bda746a35af68f3cb5a2f, type: 3}
+  m_Name: Tidal Lanterns
+  m_EditorClassIdentifier: com.fuzzphyte.utility::FuzzPhyte.Utility.Audio.FPMusicComposition
+  UniqueID: f0b03f42-fe2c-4ebd-9f03-6839343fb8ce
+  Bpm: 120
+  BeatsPerBar: 4
+  Bars: 16
+  BarsPerPhrase: 4
+  MusicalKey: Eb minor
+  Mood: 0
+  SourceNotes: Tidal Lanterns | Original Suno v6.1 instrumental | 2026-12-31 | source a5bc46c4-2a5a-4810-850b-cff60ad96ee9 | split 1 | 10.8-42.8 s | 3 ms edge fades
+  Layers:
+  - Id: Synth
+    Clip: {fileID: 8300000, guid: b8e24b3c472319e4d87e8ba657a76cad, type: 3}
+    Output: {fileID: 0}
+    Level: 1
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.25
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - Id: Bass
+    Clip: {fileID: 8300000, guid: 55a2046bb45d74c429befaccd90c7157, type: 3}
+    Output: {fileID: 0}
+    Level: 1
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0.1875
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.4375
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - Id: Keyboard
+    Clip: {fileID: 8300000, guid: 39ebe975fcc26c44f96a64dcde0d4cb0, type: 3}
+    Output: {fileID: 0}
+    Level: 1
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0.375
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.625
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - Id: Drums
+    Clip: {fileID: 8300000, guid: c5f44ad72a9f1084f94c5ec028febd64, type: 3}
+    Output: {fileID: 0}
+    Level: 1
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0.5625
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.8125
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  States:
+  - Id: Arrival
+    Gains:
+    - 0.6
+    - 0
+    - 0.9
+    - 0
+    Boundary: 2
+    FadeBeats: 2
+  - Id: Explore
+    Gains:
+    - 0.68
+    - 0.88
+    - 0.75
+    - 0.18
+    Boundary: 2
+    FadeBeats: 2
+  - Id: Discovery
+    Gains:
+    - 0.84
+    - 0.94
+    - 1
+    - 0.87
+    Boundary: 2
+    FadeBeats: 2
+  InitialState: Arrival

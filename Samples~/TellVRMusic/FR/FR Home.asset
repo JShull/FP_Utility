@@ -1,0 +1,197 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c12d604945bda746a35af68f3cb5a2f, type: 3}
+  m_Name: FR Home
+  m_EditorClassIdentifier: com.fuzzphyte.utility::FuzzPhyte.Utility.Audio.FPMusicComposition
+  UniqueID: 621588f8-c686-43bf-9b7b-7e63799a7510
+  Bpm: 95.5
+  BeatsPerBar: 4
+  Bars: 8
+  BarsPerPhrase: 4
+  MusicalKey: Eb major
+  Mood: 0
+  SourceNotes: Postcards at First Light | Original Suno v6.1 instrumental, 2026-12-31. Separation take 1. Start frame 3840 at 48 kHz. 4 ms edge fades.
+  Layers:
+  - Id: Keyboard
+    Clip: {fileID: 8300000, guid: 292e0b5f6bd60fc4d88254498004c5a0, type: 3}
+    Output: {fileID: 0}
+    Level: 0.72
+    DialogueLevel: 0
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.25
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - Id: Synth
+    Clip: {fileID: 8300000, guid: 74152bcad082a9e45bfda6591473172d, type: 3}
+    Output: {fileID: 0}
+    Level: 0.72
+    DialogueLevel: 0.1
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0.1875
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.4375
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - Id: Strings
+    Clip: {fileID: 8300000, guid: b8c8e8cedacee1546bad5fd79f42e5ca, type: 3}
+    Output: {fileID: 0}
+    Level: 0.72
+    DialogueLevel: 0.22
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0.375
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.625
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - Id: Drums
+    Clip: {fileID: 8300000, guid: 7394f6bc2164e7e4395f1d31c17313a5, type: 3}
+    Output: {fileID: 0}
+    Level: 0.36
+    DialogueLevel: 0
+    Intensity:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0.5625
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.8125
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  States:
+  - Id: Arrival
+    Gains:
+    - 0.62
+    - 0.32
+    - 0.58
+    - 0
+    Boundary: 2
+    FadeBeats: 2
+  - Id: Explore
+    Gains:
+    - 0.72
+    - 0.46
+    - 0.58
+    - 0.18
+    Boundary: 2
+    FadeBeats: 2
+  - Id: Motion
+    Gains:
+    - 0.52
+    - 0.5
+    - 0.64
+    - 0.4
+    Boundary: 2
+    FadeBeats: 2
+  - Id: Focus
+    Gains:
+    - 0.28
+    - 0.2
+    - 0.32
+    - 0
+    Boundary: 0
+    FadeBeats: 0.35
+  - Id: Memory
+    Gains:
+    - 0.46
+    - 0.28
+    - 0.78
+    - 0.05
+    Boundary: 2
+    FadeBeats: 2
+  - Id: Welcome
+    Gains:
+    - 0.78
+    - 0.56
+    - 0.76
+    - 0.24
+    Boundary: 2
+    FadeBeats: 2
+  - Id: Celebrate
+    Gains:
+    - 0.85
+    - 0.65
+    - 0.85
+    - 0.56
+    Boundary: 2
+    FadeBeats: 2
+  InitialState: Arrival

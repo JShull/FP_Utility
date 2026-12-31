@@ -62,6 +62,16 @@
             "path": "Samples~/FPAudio"
         },
         {
+            "displayName": "TellVR Music",
+            "description": "Instrumental French and Spanish arrangements with scene cues, dialogue and listening controls.",
+            "path": "Samples~/TellVRMusic"
+        },
+        {
+            "displayName": "FP Music Example",
+            "description": "Tidal Lanterns. Explore four synchronized layers, milestone presets, and live intensity controls.",
+            "path": "Samples~/FPMusicExample"
+        },
+        {
             "displayName": "Label Display Sample",
             "description": "Demonstrates dialogue labels with JSON content, themed text, images, prefabs, and the Spawn Label sample component.",
             "path": "Samples~/LabelDisplaySample"

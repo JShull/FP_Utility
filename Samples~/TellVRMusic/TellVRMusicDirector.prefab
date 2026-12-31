@@ -1,0 +1,370 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3127508696834673229
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4197340346902843969}
+  - component: {fileID: 639183571383529894}
+  - component: {fileID: 1439058653033760028}
+  m_Layer: 0
+  m_Name: TellVRMusicDirector
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4197340346902843969
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3127508696834673229}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &639183571383529894
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3127508696834673229}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d200bc51c7aa45a811f1d4be24058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.fuzzphyte.utility::FuzzPhyte.Utility.Audio.FPMusicPlayer
+  Composition: {fileID: 0}
+  PlayOnStart: 0
+  Output: {fileID: 0}
+  LayerBoundary: 1
+  LayerFadeBeats: 1
+  MasterLevel: 0.48
+  DuckSeconds: 0.45
+  ListeningMuteSeconds: 0.08
+  ReleaseSeconds: 0.6
+  OnStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  OnLoop:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &1439058653033760028
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3127508696834673229}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7164b3bdecde39548911760948046c32, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FuzzPhyte.Utility.Samples.TellVRMusic.TellVRMusicDirector
+  Cues:
+  - Scene: F1S1_Bedroom
+    Setting: Packing for Rennes
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Arrival
+    Milestone: Explore
+    Trigger: Start with the packing list. Open up as the bag fills. Duck Mom and each spoken item.
+  - Scene: F1S2_Airplane
+    Setting: Descent into Rennes
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Arrival
+    Milestone: Focus
+    Trigger: Duck the landing announcement and keep the journal quiet for as long as Anna reads.
+  - Scene: F1S3_Airport
+    Setting: Rennes airport
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Wait for the correct family greeting. Duck the exchange and restore warmth at the car.
+  - Scene: F1S4_Car
+    Setting: A drive through Rennes
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Motion
+    Milestone: Explore
+    Trigger: "Ease back at each landmark. Hold dialogue through Anna\u2019s reply."
+  - Scene: F1S5_AtTheHouse_Astra
+    Setting: At the Louis house
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Let the search loop. Mark finding Julien and keep speech protection through unpacking feedback.
+  - Scene: F1S6_Fix
+    Setting: Breakfast with the Louis family
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Arrival
+    Milestone: Focus
+    Trigger: Keep breakfast relaxed. Thin the mix at the phone ring and duck the conversation.
+  - Scene: F2S1_Souvenir
+    Setting: "Pascale\u2019s surprise visit"
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Memory
+    Milestone: Focus
+    Trigger: Recall the phone call. Cover the invitation and reply with dialogue protection.
+  - Scene: F2S2_Sac
+    Setting: Getting ready for the market
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Reward the packed bag. Clear the shutter sound and Pierre exchange.
+  - Scene: F2M2S3_SainteAnne
+    Setting: Sainte-Anne metro
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Motion
+    Milestone: 
+    Trigger: One short ride. Keep the train audible and leave without a musical ending.
+  - Scene: F2S4_Cafe
+    Setting: "A caf\xE9 terrace"
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Arrival
+    Milestone: Focus
+    Trigger: Settle into postcard writing and payment. Keep the server and counting clear.
+  - Scene: F2S5_MarcheDesLices
+    Setting: "March\xE9 des Lices"
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Motion
+    Milestone: Focus
+    Trigger: Use Focus for price and quantity checks at any stall. No victory cue on partial checkout.
+  - Scene: F2S6_Cuisine
+    Setting: Cooking for Pascale
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Open up at the finished plate. Duck the greeting and day review.
+  - Scene: F3S1_DepartQuebec
+    Setting: "An early start for Qu\xE9bec"
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Memory
+    Milestone: Motion
+    Trigger: Move from sleepy packing to travel at the zip and departure. Duck Annick.
+  - Scene: F3S2_CDG
+    Setting: Security at Charles de Gaulle
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Focus
+    Milestone: Motion
+    Trigger: Keep the checkpoint quiet through retries. Lift only after gate K35 is located.
+  - Scene: F3S3_QuebecFlight
+    Setting: Flight 344
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Motion
+    Milestone: Arrival
+    Trigger: Settle once seated. Clear buckle sounds, meal selection and crew speech.
+  - Scene: F3S4_QuebecApproach
+    Setting: "Approach to Qu\xE9bec"
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Focus
+    Milestone: 
+    Trigger: Leave all eleven answers and page stamps clear. Never time the music to an automatic advance.
+  - Scene: F3S5_QuebecCustoms
+    Setting: Jean Lesage airport
+    Score: {fileID: 11400000, guid: da74093b97e80a0488d558a8afb96c37, type: 2}
+    Opening: Focus
+    Milestone: Welcome
+    Trigger: "Resolve on clearance, including assisted clearance. Protect the officer\u2019s questions."
+  - Scene: F3S5_EstherReunion
+    Setting: Meeting Esther
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Welcome
+    Milestone: Memory
+    Trigger: Protect the greeting and photo, then settle for reflection.
+  - Scene: F4S1_Carnaval
+    Setting: "Winter gear at Esther\u2019s"
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Explore
+    Milestone: Memory
+    Trigger: Turn toward the family album when it appears.
+  - Scene: F4S2_Album
+    Setting: The family album
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Memory
+    Milestone: Welcome
+    Trigger: Let page turns lead. Keep conversation clear and recall the photos later.
+  - Scene: F4S3_Orientation
+    Setting: Carnaval entrance
+    Score: {fileID: 11400000, guid: d266ef01d91d1de44ab469c3bdbe5f62, type: 2}
+    Opening: Arrival
+    Milestone: Explore
+    Trigger: Let the family decide where to go. Lift when the choice is made.
+  - Scene: F4S4_1_Palais
+    Setting: Palais de Bonhomme
+    Score: {fileID: 11400000, guid: d266ef01d91d1de44ab469c3bdbe5f62, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Use Listen for the whole instrument puzzle. Release only after the last sound.
+  - Scene: F4S4_2_Tire
+    Setting: Maple taffy on snow
+    Score: {fileID: 11400000, guid: d266ef01d91d1de44ab469c3bdbe5f62, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Leave the cooling wait alone. Mark the photo after the reactions.
+  - Scene: F4S4_3_Canots
+    Setting: Ice canoe race
+    Score: {fileID: 11400000, guid: d266ef01d91d1de44ab469c3bdbe5f62, type: 2}
+    Opening: Explore
+    Milestone: Motion
+    Trigger: Lift when the imagined race starts. Duck each push and pull command.
+  - Scene: F4S4_4_Neige
+    Setting: Snowball challenge
+    Score: {fileID: 11400000, guid: d266ef01d91d1de44ab469c3bdbe5f62, type: 2}
+    Opening: Explore
+    Milestone: Motion
+    Trigger: Let the spoken throws lead. Change at the downhill ride.
+  - Scene: F4S5_Defile
+    Setting: The night parade
+    Score: {fileID: 11400000, guid: d266ef01d91d1de44ab469c3bdbe5f62, type: 2}
+    Opening: Focus
+    Milestone: Celebrate
+    Trigger: Reserve the full arrangement for the parade. Duck the family farewell and review.
+  - Scene: S1S1_Bedroom
+    Setting: Packing for Madrid
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Arrival
+    Milestone: Explore
+    Trigger: Leave room around each Spanish name and clothing color. Let packing take its own time.
+  - Scene: S1S2_Airplane
+    Setting: Descent into Madrid
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Arrival
+    Milestone: Focus
+    Trigger: Cover the full announcement and family reading, including any restart.
+  - Scene: S1S3_Airport
+    Setting: Madrid-Barajas airport
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Keep searching after mistaken identities. Lift only for the correct family and duck the greeting.
+  - Scene: S1S4_Car
+    Setting: A drive through Madrid
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Motion
+    Milestone: Explore
+    Trigger: Ease at each city view. Hold dialogue until Isabel finishes the follow-up.
+  - Scene: S1S5_House
+    Setting: The Cervantes apartment
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Allow detours. Mark finding Juan and duck conversation and feedback.
+  - Scene: S1S6_Kitchen
+    Setting: Breakfast in Madrid
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Arrival
+    Milestone: Focus
+    Trigger: "Keep appliances distinct. Thin the mix and duck Andrea\u2019s phone call."
+  - Scene: S2S1_Sevilla
+    Setting: The Sevilla invitation
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Memory
+    Milestone: Focus
+    Trigger: "Recall breakfast. Clear the ring and Juan\u2019s question before the reply."
+  - Scene: S2S2_Packing
+    Setting: Packing for Sevilla
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Hold through missed items. Resolve once the bag is ready.
+  - Scene: S2S3_Atocha
+    Setting: Madrid Atocha station
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Motion
+    Milestone: Focus
+    Trigger: Enter Focus for prices, directions and repeated payment corrections.
+  - Scene: S2S4_AVE
+    Setting: Boarding the AVE
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Arrival
+    Milestone: Motion
+    Trigger: Lift as the AVE moves. Carry the travel music into lunch without a finale.
+  - Scene: S2S5_Lunch
+    Setting: Lunch on the train
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Focus
+    Milestone: Explore
+    Trigger: "Keep the quiet car sparse. Lift only on caf\xE9 success, and allow direct exit."
+  - Scene: S2S6_SantaJusta
+    Setting: Sevilla Santa Justa
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Explore
+    Milestone: Welcome
+    Trigger: Resolve when Alex finds Miguel. Protect the optional review.
+  - Scene: S3S1_Hike
+    Setting: Packing for the hike
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Arrival
+    Milestone: Explore
+    Trigger: Duck every uncaptioned clothing prompt. Wait through bag checks.
+  - Scene: S3S2_Drive
+    Setting: Drive to El Caminito
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Motion
+    Milestone: Explore
+    Trigger: Follow the view changes. Hold dialogue through the gold-question retry.
+  - Scene: S3S3_Entrance
+    Setting: Trail entrance
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Explore
+    Milestone: Focus
+    Trigger: Protect the guide and the conversation about the photograph.
+  - Scene: S3S4_Path
+    Setting: Caminito del Rey
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Motion
+    Milestone: Focus
+    Trigger: Ease before the bridge and safety prompt. Allow camera retakes.
+  - Scene: S3S5_Memories
+    Setting: Eagle over the gorge
+    Score: {fileID: 11400000, guid: 999f4643dba29224180014dcd7b62ad1, type: 2}
+    Opening: Explore
+    Milestone: Memory
+    Trigger: Wait for the chosen shot and settle for the farewell and gallery.
+  - Scene: S4S1_Flashback
+    Setting: "Juan\u2019s soccer trick"
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Explore
+    Milestone: Memory
+    Trigger: Clear the ball impact, then follow the photo stories and replays.
+  - Scene: S4S2_Feria
+    Setting: Dressing for the Feria
+    Score: {fileID: 11400000, guid: 0927b8a9b595ec6489ad39fcc464d064, type: 2}
+    Opening: Arrival
+    Milestone: Explore
+    Trigger: "Protect the knock and Isabel\u2019s advice. Lift as Alex gets ready."
+  - Scene: S4S3_Map
+    Setting: At the Feria gates
+    Score: {fileID: 11400000, guid: f6d70fbb9b9b3cd438dd421e0a338ae1, type: 2}
+    Opening: Arrival
+    Milestone: Explore
+    Trigger: Let the crowd and open choice lead. Lift after confirmation.
+  - Scene: S4S4_Activities
+    Setting: A day at the Feria
+    Score: {fileID: 11400000, guid: f6d70fbb9b9b3cd438dd421e0a338ae1, type: 2}
+    Opening: Explore
+    Milestone: 
+    Trigger: Map resets the mix. Use Carriage, Coins and Listen for castanets. Finale only on the final launch.
+  - Scene: F1M1S0_Setup
+    Setting: "Tellie\u2019s practice room"
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Focus
+    Milestone: 
+    Trigger: Keep instructions clear. Use Listen for radio playback and restore on exit.
+  - Scene: frenchHouse
+    Setting: Standalone French house
+    Score: {fileID: 11400000, guid: 5d2f64fa587893f43ab88d93544e54a6, type: 2}
+    Opening: Explore
+    Milestone: 
+    Trigger: Free exploration without a timer or completion cue.
+  UseSceneName: 0

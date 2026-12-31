@@ -2581,7 +2581,7 @@ namespace FuzzPhyte.Utility.Editor
             }
         }
 
-        private static void ConfigurePreviewImporter(string assetPath)
+        internal static void ConfigurePreviewImporter(string assetPath)
         {
             var importer = AssetImporter.GetAtPath(assetPath) as AudioImporter;
             if (importer == null)
