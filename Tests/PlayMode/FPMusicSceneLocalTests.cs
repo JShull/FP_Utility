@@ -30,14 +30,36 @@ namespace FuzzPhyte.Utility.Tests
             Assert.AreEqual("FR Home", player.Playing.name);
             var director = player.GetComponent("TellVRMusicDirector");
             var begin = director.GetType().GetMethod("BeginScene");
+            var variation = director.GetType().GetMethod("SetVariation");
+            var cues = (System.Array)director.GetType().GetField("Cues").GetValue(director);
+            var scores = cues.Cast<object>().Select(c => (FPMusicComposition)c.GetType().GetField("Score").GetValue(c))
+                .Distinct().ToArray();
+            Assert.AreEqual(6, scores.Length);
+            foreach (var score in scores)
+            {
+                Assert.IsTrue(score.Validate(out string issue), issue);
+                int part = score.FindLayer(score.name.StartsWith("FR") ? "Accordion" : "Spanish Guitar");
+                Assert.GreaterOrEqual(part, 0, score.name);
+                Assert.AreEqual(0, score.Layers[part].DialogueLevel);
+                Assert.AreEqual(965026, score.Layers[part].Clip.samples);
+                Assert.IsTrue(score.States.All(state => state.Gains[part] == 0), score.name);
+            }
+            Assert.AreEqual(0, player.GetLayerVolume("Accordion"));
+            float keys = player.GetLayerVolume("Keyboard");
+            variation.Invoke(director, new object[] { .7f });
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.AreEqual(.7f, player.GetLayerVolume("Accordion"), .001f);
+            Assert.AreEqual(keys, player.GetLayerVolume("Keyboard"), .001f);
             begin.Invoke(director, new object[] { "S1S6_Kitchen" });
-            yield return new WaitForSecondsRealtime(.45f);
+            yield return new WaitForSecondsRealtime(1.5f);
             Assert.AreEqual("ES Home", player.Playing.name);
+            Assert.AreEqual(.7f, player.GetLayerVolume("Spanish Guitar"), .001f);
             player.BeginDialogue();
             director.GetType().GetMethod("Milestone").Invoke(director, null);
             yield return new WaitForSecondsRealtime(.55f);
             Assert.AreEqual("Focus", player.CurrentState);
             Assert.AreEqual(0,player.GetEffectiveVolume("Guitar"));
+            Assert.AreEqual(0, player.GetEffectiveVolume("Spanish Guitar"));
             player.BeginListening();
             player.EndDialogue();
             yield return new WaitForSecondsRealtime(.2f);
@@ -45,10 +67,15 @@ namespace FuzzPhyte.Utility.Tests
             player.EndListening();
             yield return new WaitForSecondsRealtime(.75f);
             Assert.Greater(player.GetEffectiveVolume("Guitar"),.05f);
+            Assert.AreEqual(.7f * player.MasterLevel, player.GetEffectiveVolume("Spanish Guitar"), .001f);
             begin.Invoke(director, new object[] { "S4S4_Activities" });
             director.GetType().GetMethod("Finale").Invoke(director, null);
-            yield return new WaitForSecondsRealtime(.6f);
+            yield return new WaitForSecondsRealtime(1.5f);
             Assert.AreEqual("Celebrate", player.CurrentState);
+            Assert.AreEqual(.7f, player.GetLayerVolume("Spanish Guitar"), .001f);
+            variation.Invoke(director, new object[] { 0f });
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.AreEqual(0, player.GetLayerVolume("Spanish Guitar"));
             yield return SceneManager.UnloadSceneAsync(scene);
         }
         [UnityTest]

@@ -24,6 +24,8 @@ namespace FuzzPhyte.Utility.Samples.TellVRMusic
         public bool UseSceneName;
         public int Selected { get; private set; } = -1;
         public FPMusicPlayer Player { get; private set; }
+        public string VariationLayer { get; private set; }
+        public float VariationLevel { get; private set; }
 
         private void Awake() => Player = GetComponent<FPMusicPlayer>();
 
@@ -76,25 +78,42 @@ namespace FuzzPhyte.Utility.Samples.TellVRMusic
             if (Player.Playing != cue.Score) Player.PlayComposition(cue.Score);
             if (Player.Playing != cue.Score) return;
             Selected = index;
-            Player.SetState(cue.Opening);
+            VariationLayer = cue.Score.FindLayer("Accordion") >= 0 ? "Accordion" :
+                cue.Score.FindLayer("Spanish Guitar") >= 0 ? "Spanish Guitar" : null;
+            SetState(cue.Opening);
+        }
+
+        /// <summary>Keep the chosen amount across cue changes, including a switch of instrument.</summary>
+        public void SetVariation(float level)
+        {
+            if (!float.IsFinite(level)) return;
+            VariationLevel = Mathf.Clamp01(level);
+            if (Player && VariationLayer != null) Player.SetLayerVolume(VariationLayer, VariationLevel);
+        }
+
+        public void SetState(string id)
+        {
+            Player.SetState(id);
+            // Presets include every stem. Override just the extra part on the player's beat grid.
+            if (VariationLayer != null) Player.SetLayerVolume(VariationLayer, VariationLevel);
         }
 
         public void Milestone()
         {
             if (Selected >= 0 && !string.IsNullOrEmpty(Cues[Selected].Milestone))
-                Player.SetState(Cues[Selected].Milestone);
+                SetState(Cues[Selected].Milestone);
         }
 
         public void ReturnToOpening()
         {
-            if (Selected >= 0) Player.SetState(Cues[Selected].Opening);
+            if (Selected >= 0) SetState(Cues[Selected].Opening);
         }
 
         // Route the four fair activities independently. Only a real last launch calls Finale.
-        public void FairMap() => Player.SetState("Explore");
-        public void Carriage() => Player.SetState("Motion");
-        public void CountCoins() => Player.SetState("Focus");
-        public void Finale() => Player.SetState("Celebrate");
+        public void FairMap() => SetState("Explore");
+        public void Carriage() => SetState("Motion");
+        public void CountCoins() => SetState("Focus");
+        public void Finale() => SetState("Celebrate");
 
         public void StopScore()
         {
@@ -105,6 +124,8 @@ namespace FuzzPhyte.Utility.Samples.TellVRMusic
                 Player.EndDialogue();
             }
             Selected = -1;
+            VariationLevel = 0;
+            VariationLayer = null;
         }
     }
 }

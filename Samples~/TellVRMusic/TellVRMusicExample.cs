@@ -100,7 +100,7 @@ namespace FuzzPhyte.Utility.Samples.TellVRMusic
             foreach (var layer in cue.Score.Layers)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(layer.Id, GUILayout.Width(95));
+                GUILayout.Label(layer.Id, GUILayout.Width(112));
                 var rect = GUILayoutUtility.GetRect(100, 18, GUILayout.ExpandWidth(true));
                 GUI.color = new Color(.23f, .32f, .37f);
                 GUI.DrawTexture(rect, Texture2D.whiteTexture);
@@ -108,13 +108,37 @@ namespace FuzzPhyte.Utility.Samples.TellVRMusic
                 GUI.color = player.DialogueActive ? Gold : Accent;
                 GUI.DrawTexture(rect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
-                if (GUILayout.Button("+", GUILayout.Width(34))) player.EnableLayer(layer.Id);
-                if (GUILayout.Button("−", GUILayout.Width(34))) player.DisableLayer(layer.Id);
+                if (layer.Id == Director.VariationLayer)
+                {
+                    float level = Director.VariationLevel;
+                    if (Button("Original", level == 0, 24)) Director.SetVariation(0);
+                    if (Button("Subtle", Mathf.Approximately(level, .3f), 24)) Director.SetVariation(.3f);
+                    if (Button("Featured", Mathf.Approximately(level, .7f), 24)) Director.SetVariation(.7f);
+                }
+                else
+                {
+                    if (GUILayout.Button("+", GUILayout.Width(34))) player.EnableLayer(layer.Id);
+                    if (GUILayout.Button("−", GUILayout.Width(34))) player.DisableLayer(layer.Id);
+                }
                 GUILayout.EndHorizontal();
             }
             GUILayout.Space(6);
+            GUILayout.BeginHorizontal();
+            if (Director.VariationLayer != null)
+            {
+                GUILayout.BeginVertical(GUILayout.Width(270));
+                float level = Director.VariationLevel;
+                GUILayout.Label($"{Director.VariationLayer}   {level:P0}", small);
+                float adjusted = GUILayout.HorizontalSlider(level, 0f, 1f);
+                if (!Mathf.Approximately(adjusted, level)) Director.SetVariation(adjusted);
+                GUILayout.EndVertical();
+                GUILayout.Space(14);
+            }
+            GUILayout.BeginVertical();
             GUILayout.Label("Music level", small);
             player.MasterLevel = GUILayout.HorizontalSlider(player.MasterLevel, 0f, 1f);
+            GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
             GUILayout.EndArea();

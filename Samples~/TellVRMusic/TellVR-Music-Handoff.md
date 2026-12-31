@@ -16,6 +16,20 @@ Agent handoff for TVMeta, Unity 6000.7.0f1. The sample is implemented in FP_Util
 4. In a pilot lesson, instantiate [TellVRMusicDirector.prefab](TellVRMusicDirector.prefab) only. The demo camera, AudioListener and desktop GUI belong to the rehearsal scene. The existing XR rig supplies the production listener.
 5. Choose **Keep only this scene's cue** on the director instance for a single-scene pilot. This matches the exact scene name and records an Undo operation. Keep the full catalog on the original prefab. For a renamed lesson, select the matching entry manually and call `BeginScene` with its original cue ID.
 
+## Try the optional instruments
+
+In rehearsal, play a cue and switch from **Original** to **Subtle** (30%) or **Featured** (70%). Use the instrument slider for finer control. The meter shows the audible gain after fades, speech protection and master level. The slider shows the requested gain. Changes start on the next beat and fade over one beat, about 0.63 seconds at 95.5 BPM. **Original** removes just this part. Leave the other controls untouched for a direct comparison.
+
+| Section | Anna · Accordion | Alex · Spanish Guitar |
+| --- | --- | --- |
+| Home | Long notes answering the keyboard | Short plucked responses above the existing Guitar |
+| Journey | A moving line with rests | Rolling arpeggios |
+| Festival | Short chords on beats two and four under a higher line | Syncopated strums and quick fills |
+
+For a pilot, try calling `TellVRMusicDirector.SetVariation(0.3f)` after a successful interaction and `SetVariation(0f)` on reset. Reserve the featured level for a wordless beat such as the last firework. All seven presets start with this part silent. The director carries the selected level through its milestones and cue changes, including between languages. `StopScore()` clears it. Both dialogue and listening fade the extra part to silence, then restore the selection when released.
+
+Use the director's `SetState(string)` to preserve the selection. Calling the player directly applies the stored preset, including zero for this layer. After a direct `QueueNext` switch, reselect the matching director cue before adjusting the instrument. Use the **Detail** mixer group if individual layer routing is enabled. The original Spanish **Guitar** remains independently controllable.
+
 ## Dedicated vertical music mixer
 
 Create or use the new mixer branch reserved for layered music. The group names below are proposals. Keep other players and channels on their present routing.
@@ -57,7 +71,8 @@ if (!mixer.SetFloat("VerticalMusicDb", decibels))
 | Last utterance and learner response window end | Player | `EndDialogue()` |
 | Instrument puzzle, radio or castanet imitation starts | Player | `BeginListening()` |
 | Listening segment completes or is cancelled | Player | `EndListening()` |
-| Activity changes arrangement | Player | `SetState(string)` |
+| Activity changes arrangement | Director | `SetState(string)` |
+| Change accordion or Spanish guitar gain | Director | `SetVariation(float)` from 0 to 1 |
 | Add or remove one instrument | Player | `EnableLayer(string)` or `DisableLayer(string)` |
 | Move to the next whole musical section | Player | `QueueNext(FPMusicComposition)` |
 | Stop the vertical score on exit | Director | `StopScore()` |
@@ -76,9 +91,9 @@ These are independent boolean switches. If overlapping conversations are possibl
 
 ## Audio inventory and verification
 
-The French source is *Postcards at First Light*. The Spanish source is *Windows on the Plaza*. Both are original Suno v6.1 instrumentals. Their measured grid is 95.5 BPM in 4/4, E-flat major. Each route has Home, Journey and Festival sections, each eight bars. The 28 separated WAVs have 965,026 frames apiece at 48 kHz with short edge fades. Home emphasizes keys in French and guitar in Spanish. All six compositions expose Arrival, Explore, Motion, Focus, Memory, Welcome and Celebrate.
+The French source is *Postcards at First Light*. The Spanish source is *Windows on the Plaza*. Both are original Suno v6.1 instrumentals. Their measured grid is 95.5 BPM in 4/4, E-flat major. Each route has Home, Journey and Festival sections, each eight bars. The 28 original stems and six optional parts have 965,026 frames apiece at 48 kHz with short edge fades. The new parts were arranged separately for each section using tones from two additional Suno instrument recordings, accordion and nylon-string guitar. All six compositions expose Arrival, Explore, Motion, Focus, Memory, Welcome and Celebrate.
 
-The full rehearsal references about 103 MiB of stereo PCM files before runtime decoding. A four- or five-layer cue uses roughly 15–18 MiB of WAV data. Check the Memory and Audio Profilers on Quest to verify what is resident, the real voice budget, and the effect of sample import settings. Muted layers still run. Keep decoded, preloaded clips with matching sample counts and rates for the first pilot.
+The full rehearsal references about 125 MiB of stereo PCM files before runtime decoding. A five- or six-layer cue uses roughly 18–22 MiB of WAV data. Check the Memory and Audio Profilers on Quest to verify what is resident, the real voice budget, and the effect of sample import settings. Muted layers still run. Keep decoded, preloaded clips with matching sample counts and rates for the first pilot.
 
 - Confirm each cue reaches only the dedicated mixer branch. Move the Score fader while dialogue is active and verify the new setting survives release.
 - Exercise both orders of dialogue and listening release, retries, missed interactions, radio exit, a paused lesson, scene restart and a direct exit.
