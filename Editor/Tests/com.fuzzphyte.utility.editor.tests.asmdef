@@ -6,6 +6,7 @@
         "com.fuzzphyte.utility.editor.meshtools",
         "com.fuzzphyte.utility.tests.playmode",
         "com.fuzzphyte.utility",
+        "com.fuzzphyte.utility.debugtools",
         "Unity.TextMeshPro",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.Collections"

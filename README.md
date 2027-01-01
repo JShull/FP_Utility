@@ -7,6 +7,12 @@ Version: **1.3.1**
 FP Utility 1.3.1 requires **Unity 6000.7.0f1 or later**. Projects
 on earlier Editors should pin their last compatible revision before updating.
 
+### Stage timings
+
+Reference `com.fuzzphyte.utility.debugtools` and import `FuzzPhyte.Utility.DebugTools`. Create one `FPStageTimer` per operation and call `Mark("Assets")` after each stage. Call `Finish("Ready")` once, then pass `timer.ToString()` to your logger or read the indexed stages for a UI. Times include any intervening waits. Use constant labels to avoid allocations while recording. Capacity defaults to 32 stages. Extra stages set `Truncated` and still contribute to the total. No global recorder, file writes or automatic logging are involved.
+
+`FPMemoryDebug` starts memory recorders and scans objects only in the Editor. Calls to its Log method are omitted in player builds.
+
 ### Saving data
 
 The [FileShare runtime store](Runtime/FileShare/README.md#runtime-file-storage) accepts length-framed streams and returns verified file receipts independently of the Editor inbox.

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add FPStageTimer for bounded elapsed and per-stage timings in the Editor and players.
+- Limit FPMemoryDebug recorders and memory logging to the Editor.
+
 - Add synchronized layered music, milestone presets, intensity curves, section sequencing, stingers and independent dialogue and listening controls alongside the original track player.
 - Add Music Composer for aligned WAV loop baking, waveform and mix previews, milestone editing and a local Suno MCP handoff through Codex.
 - Add the FP Music Example and TellVR Music samples.

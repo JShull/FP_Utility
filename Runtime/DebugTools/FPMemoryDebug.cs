@@ -1,10 +1,11 @@
-// Copyright (c) 2026 John B. Shull.
+// Copyright (c) 2026 John B. Shull
 // FuzzPhyte LLC is a company associated with John B. Shull
+// This file is part of FP_Utility Package.
 //
 // Public license: GNU GPLv3-or-later.
 // Commercial/proprietary use requires a separate license from John B. Shull.
 //
-// See LICENSE.md.
+// See LICENSE.md COMMERCIAL-LICENSE.md, and NOTICE.md.
 
 namespace FuzzPhyte.Utility.DebugTools
 {
@@ -12,6 +13,7 @@ namespace FuzzPhyte.Utility.DebugTools
     using Unity.Profiling;
     public static class FPMemoryDebug
     {
+#if UNITY_EDITOR
         private static ProfilerRecorder _totalUsed;
         private static ProfilerRecorder _totalReserved;
         private static ProfilerRecorder _gcUsed;
@@ -26,6 +28,7 @@ namespace FuzzPhyte.Utility.DebugTools
             _gfxUsed = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Gfx Used Memory");
         }
 
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
         public static void Log(string label)
         {
             Debug.Log(
@@ -51,6 +54,9 @@ namespace FuzzPhyte.Utility.DebugTools
 
             return $"{recorder.LastValue / (1024f * 1024f):F1}MB";
         }
-        
+#else
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        public static void Log(string label) { }
+#endif
     }
 }
