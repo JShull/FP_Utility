@@ -13,6 +13,10 @@ Use `FuzzPhyte.Utility.FPDeviceClock.Now` on the Unity main thread for a local D
 
 iOS uses Foundation's [local time zone](https://developer.apple.com/documentation/foundation/nstimezone/local) at the sampled UTC instant. Android uses java.util.TimeZone.getDefault().getOffset with Unix milliseconds. The Editor, desktop and other platforms use managed timezone rules. Invalid offsets or unavailable native calls fall back to managed local time. `Source` identifies the last provider. No permissions, network calls or background polling are needed.
 
+### File metadata
+
+Use `FuzzPhyte.Utility.FPFileMetadata.Read(fileInfo)` with a fresh FileInfo for an app-owned regular file. LastWriteUtcTicks and Length come from one stat call on iOS. Native identifies a successful platform read. Whole Unix seconds match Unity 6000.7 IL2CPP POSIX modification times. Same-size writes within one second can share a stamp. Use a separate integrity check where needed. Other platforms and failed native reads use FileInfo and preserve its normal I/O exceptions.
+
 ### Stage timings
 
 Reference `com.fuzzphyte.utility.debugtools` and import `FuzzPhyte.Utility.DebugTools`. Create one `FPStageTimer` per operation and call `Mark("Assets")` after each stage. Call `Finish("Ready")` once, then pass `timer.ToString()` to your logger or read the indexed stages for a UI. Times include any intervening waits. Use constant labels to avoid allocations while recording. Capacity defaults to 32 stages. Extra stages set `Truncated` and still contribute to the total. No global recorder, file writes or automatic logging are involved.
