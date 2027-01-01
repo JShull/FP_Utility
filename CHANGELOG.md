@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add Music Composer for aligned WAV loop baking, waveform and mix previews, milestone editing and a local Suno MCP handoff through Codex.
 - Add the FP Music Example and TellVR Music samples.
 
+## [1.3.1] - 2026-12-31
+
+- Extract `FPFileShareStore` for verified runtime stream storage and retry receipts. The Editor inbox uses the same store with its existing v1 HTTP contract.
+- Drain small authenticated uploads with invalid file names before returning HTTP 400 to avoid connection resets.
+
 ## [1.3.0] - 2026-12-29
 
 - Add Editor CLI preview and WAV export for the Segment and Combine tools, with trim, mute, cut, placement, gain, fades and clipping control.

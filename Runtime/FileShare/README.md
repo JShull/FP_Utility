@@ -67,6 +67,20 @@ The iPhone test reported `Non-secure network connections disabled in Player Sett
 - Files stage in `<inbox>/.fp-fileshare-staging` and are flushed, verified, and moved within the same volume to `<transferId>_<originalName>`. Existing files are never overwritten. Normal cancellation/failure removes its partial file. After a process crash, orphaned `.part` files may remain in staging; remove them only while the receiver is stopped. A lock file prevents two receivers using the same inbox simultaneously.
 - Receiving accepts arbitrary file bytes outside the asset tree. The window's explicit import action accepts JSON, WAV, PNG, JPEG, TXT, and CSV only. Nothing is automatically executed or imported from the network.
 
+## Runtime file storage
+
+`FPFileShareStore` exposes the receiver's verified file storage independently of HTTP.
+Give each store an application-owned inbox and a byte limit. Keep a single store open per
+inbox, await each `ReceiveAsync` call before the next one, then dispose the store.
+The caller owns authentication, admission, framing, quota management and stream disposal.
+The store consumes exactly the declared frame length and leaves subsequent bytes untouched.
+Its progress callback can run off the Unity thread. Use `PathFor` with the returned transfer ID
+and file name to locate the committed data. An identical retry returns an existing receipt.
+
+The filesystem must support ordinary files, exclusive opens, flush and a same-volume move.
+Check these operations on each player target before relying on persistence. A content hash
+checks byte integrity only. The store provides no encryption or authorization.
+
 ## Network and platform scope
 
 This first receiver uses HTTP on one explicit IPv4 address. Use it only on a trusted LAN: the token is access control, **not encryption**. There is no TLS setup, discovery, resumable/chunked upload, background iOS transfer, or live face streaming. The app must remain foregrounded for the initial iOS workflow. The inbox is not a file download server.
@@ -88,6 +102,12 @@ For iOS integration, configure and test `NSLocalNetworkUsageDescription`, the ap
 References: [Unity UploadHandlerFile](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Networking.UploadHandlerFile.html), [HttpListener platform considerations](https://learn.microsoft.com/en-us/dotnet/api/system.net.httplistener), [Apple local network privacy](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), [ATS local networking](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowslocalnetworking).
 
 ## Validation
+
+On Windows with Unity 6000.7.0f1, the 1.3.0 baseline at `7d272ce` passed 31 FileShare tests.
+Version 1.3.1 passed those tests and two runtime storage tests. Standalone Windows players
+sent a 1,048,577-byte synthetic file to an Editor on loopback in all four 1.3.0 and 1.3.1
+sender/receiver combinations. Each receiver preserved the bytes and recognized the retry.
+This exercise did not test other operating systems or physical mobile devices.
 
 Run the Edit Mode assembly `com.fuzzphyte.utility.fileshare.editor.tests`. Tests use temporary inboxes and loopback listeners, covering the real runtime sender, multi-megabyte files, duplicate receipts across restart, mismatched content, invalid token/name/checksum, size limits, and cancellation/receiver shutdown cleanup. Device networking, iOS/IL2CPP, and macOS receiver behavior require separate validation.
 

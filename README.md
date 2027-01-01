@@ -2,12 +2,14 @@
 
 ## Utility
 
-Version: **1.2.1**
+Version: **1.3.1**
 
-FP Utility 1.2.1 requires **Unity 6000.7.0f1 or later**. Projects
+FP Utility 1.3.1 requires **Unity 6000.7.0f1 or later**. Projects
 on earlier Editors should pin their last compatible revision before updating.
 
 ### Saving data
+
+The [FileShare runtime store](Runtime/FileShare/README.md#runtime-file-storage) accepts length-framed streams and returns verified file receipts independently of the Editor inbox.
 
 `FP_SerilizeDeserialize.Serialize<T>` now writes UTF-8 XML using
 `DataContractSerializer`. Use the same concrete contract with

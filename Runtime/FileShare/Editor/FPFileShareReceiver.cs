@@ -23,9 +23,7 @@ namespace FuzzPhyte.Utility.FileShare.Editor
         private readonly HttpListener listener = new HttpListener();
         private readonly CancellationTokenSource stop = new CancellationTokenSource();
         private readonly ConcurrentQueue<FPFileShareReceivedFile> received = new ConcurrentQueue<FPFileShareReceivedFile>();
-        private readonly string inbox;
-        private readonly string staging;
-        private readonly FileStream inboxLease;
+        private readonly FPFileShareStore store;
         private readonly long maximumBytes;
         private readonly int requestTimeoutSeconds;
         private volatile string status = "Listening";
@@ -47,20 +45,13 @@ namespace FuzzPhyte.Utility.FileShare.Editor
             if (port < 1024 || port > 65535) throw new ArgumentOutOfRangeException(nameof(port));
             if (maximumBytes < 1) throw new ArgumentOutOfRangeException(nameof(maximumBytes));
             if (requestTimeoutSeconds < 1) throw new ArgumentOutOfRangeException(nameof(requestTimeoutSeconds));
-            inbox = Path.GetFullPath(inboxPath);
-            Directory.CreateDirectory(inbox);
-            RejectLinkedDirectories(inbox);
-            staging = Path.Combine(inbox, ".fp-fileshare-staging");
-            Directory.CreateDirectory(staging);
-            RejectLinkedDirectories(staging);
             this.maximumBytes = maximumBytes;
             this.requestTimeoutSeconds = requestTimeoutSeconds;
             Endpoint = $"http://{ip}:{port}/";
             PairingToken = FPFileShareProtocol.CreateToken();
             try
             {
-                inboxLease = new FileStream(Path.Combine(staging, "receiver.lock"), FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite, System.IO.FileShare.None);
+                store = new FPFileShareStore(inboxPath, maximumBytes);
                 listener.Prefixes.Add(Endpoint);
                 listener.Start();
                 Completion = Task.Run(RunAsync);
@@ -68,17 +59,10 @@ namespace FuzzPhyte.Utility.FileShare.Editor
             catch
             {
                 listener.Close();
-                inboxLease?.Dispose();
+                store?.Dispose();
                 stop.Dispose();
                 throw;
             }
-        }
-
-        private static void RejectLinkedDirectories(string path)
-        {
-            for (var directory = new DirectoryInfo(path); directory != null; directory = directory.Parent)
-                if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new ArgumentException("Choose an inbox without symbolic links or junctions.");
         }
 
         private async Task RunAsync()
@@ -98,13 +82,12 @@ namespace FuzzPhyte.Utility.FileShare.Editor
             finally
             {
                 listener.Close();
-                inboxLease.Dispose();
+                store.Dispose();
             }
         }
 
         private async Task ReceiveAsync(HttpListenerContext context)
         {
-            string temporary = null;
             var request = context.Request;
             var response = context.Response;
             response.KeepAlive = false;
@@ -135,39 +118,29 @@ namespace FuzzPhyte.Utility.FileShare.Editor
                     string name;
                     try { name = FPFileShareProtocol.DecodeFileName(request.Headers[FPFileShareProtocol.NameHeader]); }
                     catch (Exception ex) when (ex is ArgumentException || ex is FormatException)
-                    { response.StatusCode = 400; return; }
-
-                    string destination = Path.Combine(inbox, id.ToString("N") + "_" + name);
-                    temporary = Path.Combine(staging, Guid.NewGuid().ToString("N") + ".part");
-                    long count = 0;
-                    using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, System.IO.FileShare.None))
                     {
-                        var buffer = new byte[65536];
-                        while (count < request.ContentLength64)
+                        // Closing a socket with unread data can reset it before the sender receives HTTP 400.
+                        // Drain only a small, authenticated frame within the existing request deadline.
+                        if (request.ContentLength64 > 0 && request.ContentLength64 <= 4096)
                         {
-                            int read = await request.InputStream.ReadAsync(buffer, 0,
-                                (int)Math.Min(buffer.Length, request.ContentLength64 - count), timeout.Token).ConfigureAwait(false);
-                            if (read == 0) throw new IOException("Upload ended before the declared length.");
-                            await output.WriteAsync(buffer, 0, read, timeout.Token).ConfigureAwait(false);
-                            count += read;
-                            status = $"Receiving {name}: {count:N0} / {request.ContentLength64:N0} bytes";
+                            var discard = new byte[(int)request.ContentLength64];
+                            int remaining = discard.Length;
+                            while (remaining > 0)
+                            {
+                                int read = await request.InputStream.ReadAsync(discard, 0, remaining, timeout.Token).ConfigureAwait(false);
+                                if (read == 0) break;
+                                remaining -= read;
+                            }
                         }
-                        output.Flush(true);
+                        response.StatusCode = 400;
+                        return;
                     }
-                    timeout.Token.ThrowIfCancellationRequested();
-                    if (FPFileShareProtocol.HashFile(temporary, timeout.Token) != hash)
-                    { status = "Rejected upload: checksum mismatch."; response.StatusCode = 422; return; }
 
-                    // Persisted file names carry the ID, so retries remain idempotent across receiver restarts.
-                    var prior = Directory.GetFiles(inbox, id.ToString("N") + "_*");
-                    bool duplicate = prior.Length != 0;
-                    if (duplicate && (prior.Length != 1 || !string.Equals(Path.GetFileName(prior[0]), Path.GetFileName(destination), StringComparison.Ordinal)
-                        || (File.GetAttributes(prior[0]) & FileAttributes.ReparsePoint) != 0
-                        || new FileInfo(prior[0]).Length != count || FPFileShareProtocol.HashFile(prior[0], timeout.Token) != hash))
-                    { status = "Rejected upload: transfer ID already belongs to a different file."; response.StatusCode = 409; return; }
-                    timeout.Token.ThrowIfCancellationRequested();
-                    if (!duplicate) File.Move(temporary, destination); // Same-volume commit; never overwrite.
-                    var receipt = new FPFileShareReceipt(id, name, count, hash, duplicate);
+                    long count = request.ContentLength64;
+                    var receipt = await store.ReceiveAsync(request.InputStream, id, name, count, hash, timeout.Token,
+                        bytes => status = $"Receiving {name}: {bytes:N0} / {count:N0} bytes").ConfigureAwait(false);
+                    string destination = store.PathFor(id, name);
+                    bool duplicate = receipt.AlreadyReceived;
                     response.StatusCode = duplicate ? 200 : 201;
                     response.Headers[FPFileShareProtocol.IdHeader] = id.ToString("N");
                     response.Headers[FPFileShareProtocol.NameHeader] = FPFileShareProtocol.EncodeFileName(name);
@@ -178,6 +151,12 @@ namespace FuzzPhyte.Utility.FileShare.Editor
                     while (received.Count > 100) received.TryDequeue(out _);
                     status = duplicate ? $"Already received: {name}" : $"Saved: {name}";
                 }
+                catch (FPFileShareException ex) when (ex.Failure == FPFileShareFailure.ChecksumMismatch ||
+                    ex.Failure == FPFileShareFailure.Conflict)
+                {
+                    status = ex.Message;
+                    response.StatusCode = ex.Failure == FPFileShareFailure.Conflict ? 409 : 422;
+                }
                 catch (Exception ex)
                 {
                     status = timeout.IsCancellationRequested ? "Upload cancelled or timed out." : "Upload failed: " + ex.Message;
@@ -185,11 +164,6 @@ namespace FuzzPhyte.Utility.FileShare.Editor
                 }
                 finally
                 {
-                    if (temporary != null)
-                    {
-                        try { if (File.Exists(temporary)) File.Delete(temporary); }
-                        catch (IOException) { status = "Could not remove a partial file from the staging folder."; }
-                    }
                     try { response.Close(); } catch { }
                 }
             }
