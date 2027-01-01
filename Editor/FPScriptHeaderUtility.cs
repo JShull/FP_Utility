@@ -43,7 +43,7 @@ namespace FuzzPhyte.Utility.Editor
     internal static class FPScriptHeaderUtility
     {
         internal const string DefaultHeaderText =
-            "// Copyright (c) 2026 John B. Shull\n" +
+            "// Copyright (c) 2027 John B. Shull\n" +
             "// FuzzPhyte LLC is a company associated with John B. Shull\n" +
             "// This file is part of FP_Utility Package.\n" +
             "//\n" +
