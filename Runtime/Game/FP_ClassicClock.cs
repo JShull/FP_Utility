@@ -35,7 +35,8 @@ namespace FuzzPhyte.Utility
 
         private void LateUpdate()
         {
-            SetClockHands(DateTime.Now.Hour, DateTime.Now.Minute, DateTime.Now.Second);
+            var now=FPDeviceClock.Now;
+            SetClockHands(now.Hour, now.Minute, now.Second);
             if (_runTime >= 1)
             {
                 _runTime = 0;

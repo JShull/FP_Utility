@@ -7,6 +7,12 @@ Version: **1.3.1**
 FP Utility 1.3.1 requires **Unity 6000.7.0f1 or later**. Projects
 on earlier Editors should pin their last compatible revision before updating.
 
+### Device clock
+
+Use `FuzzPhyte.Utility.FPDeviceClock.Now` on the Unity main thread for a local DateTimeOffset. `Today` is the local calendar date with unspecified DateTime kind. Keep the offset-bearing value for timestamps. The clock reads UTC each time and caches only the local offset for that UTC minute. This handles daylight saving changes on minute boundaries and does not freeze seconds or dates. Call `FPDeviceClock.Invalidate()` when the app returns from background or receives a timezone change. A managed refresh clears the process TimeZoneInfo cache on the next read.
+
+iOS uses Foundation's [local time zone](https://developer.apple.com/documentation/foundation/nstimezone/local) at the sampled UTC instant. Android uses java.util.TimeZone.getDefault().getOffset with Unix milliseconds. The Editor, desktop and other platforms use managed timezone rules. Invalid offsets or unavailable native calls fall back to managed local time. `Source` identifies the last provider. No permissions, network calls or background polling are needed.
+
 ### Stage timings
 
 Reference `com.fuzzphyte.utility.debugtools` and import `FuzzPhyte.Utility.DebugTools`. Create one `FPStageTimer` per operation and call `Mark("Assets")` after each stage. Call `Finish("Ready")` once, then pass `timer.ToString()` to your logger or read the indexed stages for a UI. Times include any intervening waits. Use constant labels to avoid allocations while recording. Capacity defaults to 32 stages. Extra stages set `Truncated` and still contribute to the total. No global recorder, file writes or automatic logging are involved.

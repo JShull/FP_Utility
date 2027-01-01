@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add FPDeviceClock with native iOS and Android offset lookup, managed fallback and a minute cache. FP_ClassicClock reads one consistent time per frame.
+
 - Add FPStageTimer for bounded elapsed and per-stage timings in the Editor and players.
 - Limit FPMemoryDebug recorders and memory logging to the Editor.
 
